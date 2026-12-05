@@ -1,14 +1,23 @@
-import { NextResponse } from "next/server";
+import { proxyToBackend, requireSession } from "@/services/backendProxy";
 
-// GET /api/dashboard — stub response to prevent 404 console errors
-export async function GET() {
-  return NextResponse.json({
-    totalCourses: 4,
-    completedCourses: 1,
-    inProgressCourses: 2,
-    activeLearners: 120,
-    averagePassingRate: 85,
-    upcomingDeadlines: 3,
-    learningHours: 34.5
+export async function GET(request) {
+  const { user, errorResponse } = await requireSession();
+  if (errorResponse) return errorResponse;
+
+  const url = new URL(request.url);
+  if (!url.searchParams.get("role")) {
+    url.searchParams.set("role", (user.role || "learner").toLowerCase());
+  }
+  if (!url.searchParams.get("userId")) {
+    url.searchParams.set("userId", user.id);
+  }
+  const proxiedReq = new Request(url.toString(), {
+    method: "GET",
+    headers: request.headers,
+  });
+
+  return proxyToBackend(proxiedReq, "/dashboard", {
+    method: "GET",
+    requireAuth: true,
   });
 }

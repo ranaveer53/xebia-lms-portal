@@ -8,6 +8,8 @@ import { useGetModules } from "../../../../hooks/useModules";
 import { useGetSubmodules } from "../../../../hooks/useSubmodules";
 import { useGetSubmoduleBySlug } from "../../../../hooks/useSubmodules";
 import { useGetContents } from "../../../../hooks/useContent";
+import { submoduleService, courseService } from "../../../../services/api";
+import useToast from "../../../../hooks/useToast";
 import ContentRenderer from "../../../../components/content/ContentRenderer";
 import { SkeletonPulse, LessonSkeleton } from "../../../../components/common/Skeleton";
 import ErrorState from "../../../../components/common/ErrorState";
@@ -65,20 +67,72 @@ export default function LearnPage() {
   const { data: contents, isLoading: contentsLoading } = useGetContents(activeSubmodule?.id);
 
   // Auto-collect all submodules across modules to compute Next/Prev paths
+  const toast = useToast();
   const [flatSubmodules, setFlatSubmodules] = useState([]);
+  const [completedSubIds, setCompletedSubIds] = useState([]);
+  const [progressPct, setProgressPct] = useState(0);
+  const [markingComplete, setMarkingComplete] = useState(false);
 
-  // Trigger loading submodule references for navigation
+  // Trigger loading real submodule references from DB for navigation
   useEffect(() => {
-    if (modules && modules.length > 0) {
-      setFlatSubmodules([
-        { slug: "app-router-directory", title: "App Router Directory Structure" },
-        { slug: "dynamic-routing-layouts", title: "Dynamic Routing & Nested Layouts" },
-        { slug: "server-client-components", title: "Server vs. Client Components" },
-        { slug: "spring-context-setup", title: "Spring Core & ApplicationContext Setup" },
-        { slug: "pods-replicasets-deployments", title: "Pods, ReplicaSets, and Deployments" },
-      ]);
+    let active = true;
+    async function loadSubmodules() {
+      if (!modules || modules.length === 0) {
+        if (active) setFlatSubmodules([]);
+        return;
+      }
+      const sortedMods = [...modules].sort((a, b) => (a.order || 0) - (b.order || 0));
+      const lists = await Promise.all(
+        sortedMods.map(async (m) => {
+          try {
+            const subs = await submoduleService.getSubmodules(m.id);
+            return Array.isArray(subs)
+              ? [...subs].sort((a, b) => (a.order || 0) - (b.order || 0))
+              : [];
+          } catch (_) {
+            return [];
+          }
+        })
+      );
+      if (active) {
+        setFlatSubmodules(lists.flat());
+      }
     }
+    loadSubmodules();
+    return () => { active = false; };
   }, [modules]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadProgress() {
+      if (!course?.id) return;
+      try {
+        const res = await courseService.getCourseProgress(course.id);
+        if (active && res) {
+          setCompletedSubIds(Array.isArray(res.completedSubmoduleIds) ? res.completedSubmoduleIds : []);
+          setProgressPct(res.progressPercentage || 0);
+        }
+      } catch (_) {}
+    }
+    loadProgress();
+    return () => { active = false; };
+  }, [course?.id]);
+
+  const handleMarkComplete = async () => {
+    if (!course?.id || !activeSubmodule?.id) return;
+    setMarkingComplete(true);
+    try {
+      const isDone = completedSubIds.includes(activeSubmodule.id);
+      const res = await courseService.markLessonProgress(course.id, activeSubmodule.id, !isDone);
+      setCompletedSubIds(Array.isArray(res?.completedSubmoduleIds) ? res.completedSubmoduleIds : []);
+      setProgressPct(res?.progressPercentage || 0);
+      toast.addToast(!isDone ? "Lesson marked as complete!" : "Lesson marked incomplete.", "success");
+    } catch (err) {
+      toast.addToast(`Failed to update progress: ${err.message}`, "error");
+    } finally {
+      setMarkingComplete(false);
+    }
+  };
 
   if (courseLoading || submoduleLoading || modulesLoading) {
     return (
@@ -189,14 +243,29 @@ export default function LearnPage() {
         {/* Center Panel scroll pane */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-6 bg-white">
           <div className="max-w-3xl mx-auto space-y-6 pb-20">
-            {/* Active lesson title */}
-            <div className="space-y-2 border-b border-border pb-4">
-              <span className="px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-md text-[10px] font-bold text-accent uppercase tracking-wider">
-                Active Lesson
-              </span>
-              <h1 className="text-2xl md:text-3xl font-black text-foreground">
-                {activeSubmodule.title}
-              </h1>
+            {/* Active lesson title & completion */}
+            <div className="space-y-3 border-b border-border pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="space-y-1.5">
+                <span className="px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-md text-[10px] font-bold text-accent uppercase tracking-wider">
+                  Active Lesson · Course Progress {progressPct}%
+                </span>
+                <h1 className="text-2xl md:text-3xl font-black text-foreground">
+                  {activeSubmodule.title}
+                </h1>
+              </div>
+              <Button
+                type="button"
+                variant={completedSubIds.includes(activeSubmodule.id) ? "outline" : "primary"}
+                size="sm"
+                loading={markingComplete}
+                onClick={handleMarkComplete}
+                className="flex items-center gap-1.5 flex-shrink-0"
+              >
+                <CheckCircle className="w-4 h-4" />
+                <span>
+                  {completedSubIds.includes(activeSubmodule.id) ? "Completed" : "Mark Lesson Complete"}
+                </span>
+              </Button>
             </div>
 
             {/* Content blocks list */}

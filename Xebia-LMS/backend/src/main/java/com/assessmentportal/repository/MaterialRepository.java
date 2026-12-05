@@ -1,12 +1,12 @@
 package com.assessmentportal.repository;
 
 import com.assessmentportal.model.Material;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public interface MaterialRepository extends MongoRepository<Material, String> {
+public interface MaterialRepository extends JpaRepository<Material, String> {
     List<Material> findByBatch(String batch);
 }

@@ -1,61 +1,88 @@
-import { NextResponse } from "next/server";
+import { proxyToBackend, requireSession } from "@/services/backendProxy";
 
-// Catch-all route to handle un-implemented legacy API endpoints (e.g., /api/courses, /api/categories, /api/analytics/*)
-// Returns empty arrays or mock success responses to prevent 404s in layouts.
-export async function GET(request, { params }) {
-  const { catchall } = await params;
-  const path = catchall.join("/");
+function resolveAllowedRoles(path, method) {
+  const upper = method.toUpperCase();
+  const clean = path.replace(/^\/+/, "").toLowerCase();
 
-  console.log(`[API Catch-all GET] fallback response for: /api/${path}`);
-
-  // Return realistic mock responses for analytics to populate leadership page charts
-  if (path.startsWith("analytics/")) {
-    return NextResponse.json({
-      totalEmployees: 2500,
-      employeesNominated: 2150,
-      employeesTrained: 1850,
-      learningCoveragePercentage: 74.5,
-      totalSessionsConducted: 145,
-      totalAttendees: 2600,
-      totalNominations: 2750,
-      totalLearningHours: 6500,
-      averageHoursPerSession: 4.8,
-      totalCertificationsCompleted: 380,
-      certificationGrowthPercentage: 14.2,
-      employeesTrainedInAI: 850,
-      aiCertificationsAchieved: 140,
-      aiLearningHours: 2900,
-      averageFeedbackRating: 4.62,
-      trainingSatisfactionScore: 88,
-      recommendationPercentage: 91,
-      top10ActiveLearners: [
-        { name: "John Doe", progress: 95, track: "Next.js Architecture" },
-        { name: "Esther Miles", progress: 92, track: "Kubernetes Pathway" },
-        { name: "Sarah Connor", progress: 78, track: "Spring Boot Basics" }
-      ]
-    });
+  if (clean.startsWith("admin/")) {
+    return ["admin"];
+  }
+  if (clean.startsWith("analytics/")) {
+    return ["admin", "teacher"];
+  }
+  if (clean.startsWith("iam/")) {
+    return upper === "GET" ? ["admin", "teacher"] : ["admin"];
+  }
+  if (clean.startsWith("categories")) {
+    return upper === "GET" ? null : ["admin"];
+  }
+  if (clean.startsWith("courses")) {
+    if (upper === "GET") return null;
+    if (clean.endsWith("/progress")) return ["admin", "teacher", "learner"];
+    if (clean.includes("/assign-teacher")) return ["admin"];
+    if (clean.includes("/enroll")) return ["admin", "teacher"];
+    return ["admin", "teacher"];
+  }
+  if (clean.startsWith("modules") || clean.startsWith("submodules") || clean.startsWith("contents")) {
+    return upper === "GET" ? null : ["admin", "teacher"];
+  }
+  if (clean.startsWith("assessments")) {
+    if (clean === "assessments/results/all") return ["admin", "teacher"];
+    return upper === "GET" ? null : ["admin", "teacher"];
+  }
+  if (clean.startsWith("notifications")) {
+    return null;
   }
 
-  return NextResponse.json([]);
+  return upper === "GET" ? null : ["admin", "teacher"];
 }
 
-export async function POST(request, { params }) {
-  const { catchall } = await params;
-  const path = catchall.join("/");
-  console.log(`[API Catch-all POST] fallback response for: /api/${path}`);
-  return NextResponse.json({ success: true });
+async function handle(request, context, method) {
+  const { catchall } = await context.params;
+  const path = Array.isArray(catchall) ? catchall.join("/") : String(catchall || "");
+  const clean = path.replace(/^\/+/, "").toLowerCase();
+
+  // For learners querying personal results or assigned assessments, enforce their own email
+  if (method === "GET" && (clean === "assessments/assigned" || clean === "assessments/results")) {
+    const { user, errorResponse } = await requireSession();
+    if (errorResponse) return errorResponse;
+    if ((user.role || "").toLowerCase() === "learner" && user.email) {
+      const url = new URL(request.url);
+      url.searchParams.set("email", user.email);
+      const proxiedReq = new Request(url.toString(), {
+        method: "GET",
+        headers: request.headers,
+      });
+      return proxyToBackend(proxiedReq, `/${path}`, {
+        method: "GET",
+        requireAuth: true,
+      });
+    }
+  }
+
+  return proxyToBackend(request, `/${path}`, {
+    method,
+    allowedRoles: resolveAllowedRoles(path, method),
+    requireAuth: true,
+  });
 }
 
-export async function PUT(request, { params }) {
-  const { catchall } = await params;
-  const path = catchall.join("/");
-  console.log(`[API Catch-all PUT] fallback response for: /api/${path}`);
-  return NextResponse.json({ success: true });
+export async function GET(request, context) {
+  return handle(request, context, "GET");
 }
 
-export async function DELETE(request, { params }) {
-  const { catchall } = await params;
-  const path = catchall.join("/");
-  console.log(`[API Catch-all DELETE] fallback response for: /api/${path}`);
-  return NextResponse.json({ success: true });
+export async function POST(request, context) {
+  return handle(request, context, "POST");
+}
+
+export async function PUT(request, context) {
+  return handle(request, context, "PUT");
+}
+
+export async function PATCH(request, context) {
+  return handle(request, context, "PATCH");
+}
+
+export async function DELETE(request, context) {
+  return handle(request, context, "DELETE");
 }

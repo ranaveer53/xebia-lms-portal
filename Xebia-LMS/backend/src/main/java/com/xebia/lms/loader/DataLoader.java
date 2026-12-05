@@ -5,11 +5,15 @@ import com.xebia.lms.model.Module;
 import com.xebia.lms.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Arrays;
 
 @Component
+@Order(1)
 public class DataLoader implements CommandLineRunner {
 
     @Autowired
@@ -30,54 +34,89 @@ public class DataLoader implements CommandLineRunner {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private CourseEnrollmentRepository enrollmentRepository;
+
+    @Autowired
+    private SystemSettingRepository systemSettingRepository;
+
+    @Autowired
+    private RolePermissionRepository rolePermissionRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private com.assessmentportal.repository.UserRepository apUserRepository;
+
     @Override
     public void run(String... args) throws Exception {
         seedUsers();
         if (categoryRepository.count() == 0) {
             seedDatabase();
         }
+        seedSettingsAndPermissions();
+    }
+
+    private void ensureUser(String id, String name, String email, String username, String rawPassword, String role, String batch, String rollNumber, String avatar) {
+        if (userRepository.findByEmail(email).isEmpty()) {
+            User user = User.builder()
+                    .id(id)
+                    .learnerName(name)
+                    .email(email)
+                    .username(username)
+                    .password(passwordEncoder.encode(rawPassword))
+                    .role(role)
+                    .status("ACTIVE")
+                    .tenantId("xebia-enterprise")
+                    .batchId(batch != null && !batch.isEmpty() ? "batch-" + batch.replace("Batch ", "").toLowerCase() : "default-batch")
+                    .batch(batch != null ? batch : "")
+                    .rollNumber(rollNumber != null ? rollNumber : "")
+                    .avatar(avatar != null ? avatar : "")
+                    .forcePasswordReset(false)
+                    .createdAt(Instant.now().toString())
+                    .build();
+            userRepository.save(user);
+        }
+
+        if (!apUserRepository.existsById(id)) {
+            apUserRepository.save(new com.assessmentportal.model.User(
+                    id, name, email, role, avatar != null ? avatar : "",
+                    passwordEncoder.encode(rawPassword), batch != null ? batch : "", rollNumber != null ? rollNumber : ""
+            ));
+        }
     }
 
     private void seedUsers() {
-        if (userRepository.count() == 0) {
-            System.out.println("Seeding default IAM users...");
+        ensureUser("u-admin", "Enterprise Admin", "admin@xebia.com", "admin", "admin123", "admin", "", "", "");
+        ensureUser("u-teacher", "Xebia Instructor", "teacher@xebia.com", "teacher", "teacher123", "teacher", "Batch A", "", "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face");
+        ensureUser("u-learner", "Xebia Consultant", "learner@xebia.com", "learner", "learner123", "learner", "Batch A", "XEB001", "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=face");
+    }
 
-            User admin = User.builder()
-                    .id("u-admin")
-                    .learnerName("Enterprise Admin")
-                    .email("admin@xebia.com")
-                    .username("admin")
-                    .password("admin123")
-                    .role("admin")
-                    .status("ACTIVE")
-                    .tenantId("xebia-enterprise")
-                    .batchId("default-batch")
-                    .forcePasswordReset(false)
-                    .createdAt("2026-06-21T09:00:00")
-                    .build();
+    private void seedSettingsAndPermissions() {
+        if (systemSettingRepository.count() == 0) {
+            systemSettingRepository.saveAll(Arrays.asList(
+                    new SystemSetting("tenantName", "Xebia Academy Enterprise"),
+                    new SystemSetting("themeAccent", "primary"),
+                    new SystemSetting("supportEmail", "academy-support@xebia.com")
+            ));
+        }
 
-            User learner = User.builder()
-                    .id("learner-demo")
-                    .learnerName("Demo Learner")
-                    .email("learner@xebia.com")
-                    .username("learner")
-                    .password("learner123")
-                    .role("learner")
-                    .status("ACTIVE")
-                    .tenantId("xebia-enterprise")
-                    .batchId("default-batch")
-                    .forcePasswordReset(true)
-                    .createdAt("2026-06-21T09:00:00")
-                    .build();
-
-            userRepository.saveAll(Arrays.asList(admin, learner));
+        if (rolePermissionRepository.count() == 0) {
+            rolePermissionRepository.saveAll(Arrays.asList(
+                    new RolePermission("ADMIN", "[\"read:courses\",\"write:courses\",\"delete:courses\",\"manage:users\",\"view:analytics\",\"publish:content\"]"),
+                    new RolePermission("TEACHER", "[\"read:courses\",\"write:courses\",\"view:analytics\",\"publish:content\"]"),
+                    new RolePermission("LEARNER", "[\"read:courses\"]")
+            ));
         }
     }
 
     private void seedDatabase() {
-        System.out.println("Seeding initial data into LMS database...");
+        System.out.println("Seeding initial data into LMS H2 database...");
 
-        // 1. Seed Categories
         Category catCloud = Category.builder()
                 .id("cat-cloud")
                 .name("Cloud Engineering & DevOps")
@@ -107,7 +146,6 @@ public class DataLoader implements CommandLineRunner {
 
         categoryRepository.saveAll(Arrays.asList(catCloud, catFrontend, catBackend));
 
-        // 2. Seed Courses
         Course courseNext = Course.builder()
                 .id("course-nextjs")
                 .categoryId("cat-frontend")
@@ -119,8 +157,12 @@ public class DataLoader implements CommandLineRunner {
                 .language("English")
                 .thumbnail("https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3")
                 .banner("https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=1600&auto=format&fit=crop&q=80")
-                .seoTitle("Learn Next.js 15 App Router & Core Architecture | Xebia Academy")
+                .seoTitle("Learn Next.js 16 App Router & Core Architecture | Xebia Academy")
                 .seoDescription("An enterprise-grade training guide to React Server Components, server actions, route handlers, and deployment architectures with Next.js.")
+                .teacherId("u-teacher")
+                .teacherName("Xebia Instructor")
+                .enrolledCount(1)
+                .status("PUBLISHED")
                 .build();
 
         Course courseSpring = Course.builder()
@@ -136,6 +178,10 @@ public class DataLoader implements CommandLineRunner {
                 .banner("https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1600&auto=format&fit=crop&q=80")
                 .seoTitle("Advanced Spring Boot Microservices Training | Xebia")
                 .seoDescription("Master spring boot REST API design, JPA caching strategies, security configurations, and dockerized microservice orchestration.")
+                .teacherId("u-teacher")
+                .teacherName("Xebia Instructor")
+                .enrolledCount(1)
+                .status("PUBLISHED")
                 .build();
 
         Course courseK8s = Course.builder()
@@ -151,11 +197,41 @@ public class DataLoader implements CommandLineRunner {
                 .banner("https://images.unsplash.com/photo-1667372393119-3d4c48d07fc9?w=1600&auto=format&fit=crop&q=80")
                 .seoTitle("Production Kubernetes & Service Mesh Deployments | Xebia")
                 .seoDescription("Complete pipeline orchestration setup using helm, deployment controllers, network security rules, and Prometheus telemetry.")
+                .teacherId("u-teacher")
+                .teacherName("Xebia Instructor")
+                .enrolledCount(0)
+                .status("PUBLISHED")
                 .build();
 
         courseRepository.saveAll(Arrays.asList(courseNext, courseSpring, courseK8s));
 
-        // 3. Seed Modules
+        if (enrollmentRepository.count() == 0) {
+            enrollmentRepository.saveAll(Arrays.asList(
+                    CourseEnrollment.builder()
+                            .id("enr-next-u-learner")
+                            .courseId("course-nextjs")
+                            .learnerId("u-learner")
+                            .learnerEmail("learner@xebia.com")
+                            .learnerName("Xebia Consultant")
+                            .enrolledAt(Instant.now().toString())
+                            .progressPercentage(0)
+                            .completedLessons(0)
+                            .totalLessons(3)
+                            .build(),
+                    CourseEnrollment.builder()
+                            .id("enr-spring-u-learner")
+                            .courseId("course-springboot")
+                            .learnerId("u-learner")
+                            .learnerEmail("learner@xebia.com")
+                            .learnerName("Xebia Consultant")
+                            .enrolledAt(Instant.now().toString())
+                            .progressPercentage(0)
+                            .completedLessons(0)
+                            .totalLessons(1)
+                            .build()
+            ));
+        }
+
         Module modNext1 = Module.builder().id("mod-next-1").courseId("course-nextjs").title("Introduction & File-Based Routing").order(1).build();
         Module modNext2 = Module.builder().id("mod-next-2").courseId("course-nextjs").title("RSC (React Server Components) & Data Fetching").order(2).build();
         Module modSpring1 = Module.builder().id("mod-spring-1").courseId("course-springboot").title("Spring Ecosystem & Dependency Injection").order(1).build();
@@ -164,7 +240,6 @@ public class DataLoader implements CommandLineRunner {
 
         moduleRepository.saveAll(Arrays.asList(modNext1, modNext2, modSpring1, modSpring2, modK8s1));
 
-        // 4. Seed Submodules
         Submodule subNext11 = Submodule.builder().id("submod-next-1-1").moduleId("mod-next-1").title("App Router Directory Structure").slug("app-router-directory").order(1).duration("25 min").build();
         Submodule subNext12 = Submodule.builder().id("submod-next-1-2").moduleId("mod-next-1").title("Dynamic Routing & Nested Layouts").slug("dynamic-routing-layouts").order(2).duration("30 min").build();
         Submodule subNext21 = Submodule.builder().id("submod-next-2-1").moduleId("mod-next-2").title("Server vs. Client Components").slug("server-client-components").order(1).duration("45 min").build();
@@ -173,7 +248,6 @@ public class DataLoader implements CommandLineRunner {
 
         submoduleRepository.saveAll(Arrays.asList(subNext11, subNext12, subNext21, subSpring11, subK8s11));
 
-        // 5. Seed Content Blocks for App Router Directory Structure (submod-next-1-1)
         Content contN11 = Content.builder()
                 .id("cont-n1-1")
                 .submoduleId("submod-next-1-1")
@@ -237,7 +311,6 @@ public class DataLoader implements CommandLineRunner {
                 .order(7)
                 .build();
 
-        // Seed Content Blocks for Dynamic Routing (submod-next-1-2)
         Content contN21 = Content.builder()
                 .id("cont-n2-1")
                 .submoduleId("submod-next-1-2")
@@ -265,7 +338,6 @@ public class DataLoader implements CommandLineRunner {
                 .order(3)
                 .build();
 
-        // Seed Content Blocks for Server vs Client Components (submod-next-2-1)
         Content contN31 = Content.builder()
                 .id("cont-n3-1")
                 .submoduleId("submod-next-2-1")
@@ -293,11 +365,48 @@ public class DataLoader implements CommandLineRunner {
                 .order(3)
                 .build();
 
+        Content contS11 = Content.builder()
+                .id("cont-s1-1")
+                .submoduleId("submod-spring-1-1")
+                .title("Spring Core & ApplicationContext")
+                .type("heading")
+                .body("{\"text\":\"Inversion of Control & Spring Beans\",\"level\":2}")
+                .order(1)
+                .build();
+
+        Content contS12 = Content.builder()
+                .id("cont-s1-2")
+                .submoduleId("submod-spring-1-1")
+                .title("Spring Bean Lifecycle")
+                .type("text")
+                .body("{\"text\":\"Spring Boot manages bean lifecycles through the ApplicationContext container, resolving dependencies via constructor injection.\"}")
+                .order(2)
+                .build();
+
+        Content contK11 = Content.builder()
+                .id("cont-k1-1")
+                .submoduleId("submod-k8s-1-1")
+                .title("Pods, ReplicaSets & Deployments")
+                .type("heading")
+                .body("{\"text\":\"Kubernetes Workload Primitives\",\"level\":2}")
+                .order(1)
+                .build();
+
         contentRepository.saveAll(Arrays.asList(
                 contN11, contN12, contN13, contN14, contN15, contN16, contN17,
                 contN21, contN22, contN23,
-                contN31, contN32, contN33
+                contN31, contN32, contN33,
+                contS11, contS12, contK11
         ));
+
+        auditLogRepository.save(AuditLog.builder()
+                .id("audit-init-1")
+                .action("SYSTEM_INIT")
+                .details("Initialized Xebia Enterprise LMS database with courses, modules, users, and permissions.")
+                .actorEmail("admin@xebia.com")
+                .actorRole("admin")
+                .createdAt(Instant.now().toString())
+                .build());
 
         System.out.println("LMS database seeding completed successfully!");
     }

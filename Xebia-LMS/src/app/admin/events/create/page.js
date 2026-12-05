@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { apiService } from "@/lib/apiService";
+import { useApp } from "@/lib/context";
 import useToast from "@/hooks/useToast";
 import Card, { CardBody } from "@/components/common/Card";
 import Button from "@/components/common/Button";
@@ -11,8 +12,8 @@ import { ArrowLeft, Save, Globe, Info } from "lucide-react";
 export default function CreateEventPage() {
   const router = useRouter();
   const toast = useToast();
+  const { currentUser, loading: authLoading } = useApp();
 
-  const [currentUser, setCurrentUser] = useState(null);
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,19 +45,17 @@ export default function CreateEventPage() {
 
   useEffect(() => {
     async function init() {
+      if (authLoading) return;
       try {
-        const user = apiService.getCurrentUser();
-        if (!user) {
+        if (!currentUser) {
           router.push("/signin");
           return;
         }
-        if (user.role !== "admin" && user.role !== "teacher") {
+        if (currentUser.role !== "admin" && currentUser.role !== "teacher") {
           router.push("/dashboard");
           return;
         }
-        setCurrentUser(user);
 
-        // Fetch batches to restriction selection
         const fetchedClasses = await apiService.getClasses();
         const distinctBatches = Array.from(new Set(fetchedClasses.map(c => c.batch).filter(Boolean)));
         setBatches(distinctBatches);
@@ -67,7 +66,7 @@ export default function CreateEventPage() {
       }
     }
     init();
-  }, []);
+  }, [authLoading, currentUser, router]);
 
   const handleBatchToggle = (b) => {
     setSelectedBatches(prev =>

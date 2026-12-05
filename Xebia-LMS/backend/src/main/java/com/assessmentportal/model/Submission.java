@@ -1,16 +1,16 @@
 package com.assessmentportal.model;
 
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import javax.persistence.*;
 import java.util.HashMap;
 import java.util.Map;
 
-@Document(collection = "submissions")
+@Entity(name = "ApSubmission")
+@Table(name = "ap_submissions")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -32,6 +32,12 @@ public class Submission {
 
     private String learnerName;
 
+    private String learnerEmail;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "ap_submission_answers", joinColumns = @JoinColumn(name = "submission_id"))
+    @MapKeyColumn(name = "question_id")
+    @Column(name = "answer_text", length = 4000)
     private Map<String, String> answers = new HashMap<>();
 
     private String status;
@@ -40,12 +46,14 @@ public class Submission {
 
     private int totalMarks;
 
+    @Column(length = 4000)
     private String feedback;
 
     private String submittedAt;
 
     private Double percentage;
 
+    @Column(length = 1000)
     private String submittedFileUrl;
 
     private String submittedFileName;

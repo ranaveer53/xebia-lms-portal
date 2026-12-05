@@ -51,14 +51,14 @@ export default function DashboardLayout({ children }) {
           onMenuToggle={() => setMobileOpen(true)}
           collapsed={collapsed}
           onCollapseToggle={handleCollapseToggle}
-          isOffline={isDemoMode}
+          isOffline={isFallback}
         />
 
-        {/* Warning notification banner if fallback occurs */}
+        {/* Error notification banner when backend/database is unavailable */}
         {isFallback && (
-          <div className="bg-amber-50 border-b border-amber-200 px-6 py-3.5 flex items-center gap-2.5 text-xs font-bold text-amber-800 animate-fadeIn">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping flex-shrink-0" />
-            <span>Spring Boot backend is currently offline. Falling back to local simulation data.</span>
+          <div className="bg-rose-50 border-b border-rose-200 px-6 py-3.5 flex items-center gap-2.5 text-xs font-bold text-rose-800 animate-fadeIn">
+            <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping flex-shrink-0" />
+            <span>Backend server or database is currently unavailable. Please verify Spring Boot is running.</span>
           </div>
         )}
 

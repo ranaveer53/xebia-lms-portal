@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { apiService } from "@/lib/apiService";
+import { useApp } from "@/lib/context";
 import useToast from "@/hooks/useToast";
 import Card, { CardBody } from "@/components/common/Card";
 import Button from "@/components/common/Button";
@@ -28,8 +29,8 @@ import {
 export default function AdminEventsDashboardPage() {
   const router = useRouter();
   const toast = useToast();
+  const { currentUser, loading: authLoading } = useApp();
 
-  const [currentUser, setCurrentUser] = useState(null);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -40,19 +41,18 @@ export default function AdminEventsDashboardPage() {
     registrations: 0
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
+    if (authLoading) return;
     setLoading(true);
     try {
-      const user = apiService.getCurrentUser();
-      if (!user) {
+      if (!currentUser) {
         router.push("/signin");
         return;
       }
-      if (user.role !== "admin" && user.role !== "teacher") {
+      if (currentUser.role !== "admin" && currentUser.role !== "teacher") {
         router.push("/dashboard");
         return;
       }
-      setCurrentUser(user);
 
       const fetchedEvents = await apiService.getAdminEvents();
       setEvents(fetchedEvents);
@@ -70,11 +70,11 @@ export default function AdminEventsDashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [authLoading, currentUser, router, toast]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleDelete = async (id, title) => {
     if (!confirm(`Are you sure you want to delete "${title}"? This will remove all associated student registrations!`)) return;

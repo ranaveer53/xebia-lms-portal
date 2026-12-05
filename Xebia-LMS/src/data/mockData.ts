@@ -131,7 +131,7 @@ export const INITIAL_ASSESSMENTS: Assessment[] = [
     createdAt: new Date(Date.now() - 86400000 * 10).toISOString(),
     fileName: "sql_queries_assignment_v2.pdf",
     fileSize: "1.2 MB",
-    fileUrl: "/files/sql_queries_assignment_v2.pdf",
+    fileUrl: "/api/files/preview/sql_queries_assignment_v2.pdf",
     questions: []
   },
   {
@@ -206,7 +206,7 @@ export const INITIAL_SUBMISSIONS: Submission[] = [
     status: "submitted",
     totalMarks: 50,
     submittedAt: new Date(Date.now() - 86400000 * 1.5).toISOString(),
-    submittedFileUrl: "/files/john_doe_sql_submission.pdf",
+    submittedFileUrl: "/api/files/preview/john_doe_sql_submission.pdf",
     submittedFileName: "john_doe_sql_submission.pdf"
   }
 ];
@@ -219,7 +219,7 @@ export const INITIAL_MATERIALS: Material[] = [
     batch: "Batch A",
     fileName: "typography_and_color_theory_v1.pdf",
     fileSize: "4.5 MB",
-    fileUrl: "/files/typography_and_color_theory_v1.pdf",
+    fileUrl: "/api/files/preview/typography_and_color_theory_v1.pdf",
     uploadedBy: "Shan Ali",
     uploadedAt: new Date(Date.now() - 86400000 * 12).toISOString()
   },
@@ -230,7 +230,7 @@ export const INITIAL_MATERIALS: Material[] = [
     batch: "Batch B",
     fileName: "nextjs15_cheatsheet.pdf",
     fileSize: "850 KB",
-    fileUrl: "/files/nextjs15_cheatsheet.pdf",
+    fileUrl: "/api/files/preview/nextjs15_cheatsheet.pdf",
     uploadedBy: "Shan Ali",
     uploadedAt: new Date(Date.now() - 86400000 * 8).toISOString()
   }

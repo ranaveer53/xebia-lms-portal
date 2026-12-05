@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { apiService } from "@/lib/apiService";
+import { useApp } from "@/lib/context";
 import useToast from "@/hooks/useToast";
 import Card, { CardBody } from "@/components/common/Card";
 import Button from "@/components/common/Button";
@@ -26,8 +27,8 @@ import {
 export default function EventsPage() {
   const router = useRouter();
   const toast = useToast();
+  const { currentUser, loading: authLoading } = useApp();
 
-  const [currentUser, setCurrentUser] = useState(null);
   const [events, setEvents] = useState([]);
   const [registeredEventIds, setRegisteredEventIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
@@ -44,15 +45,11 @@ export default function EventsPage() {
   const [categories, setCategories] = useState([]);
   const [departments, setDepartments] = useState([]);
 
-  // Fetch initial user and data
   useEffect(() => {
-    const user = apiService.getCurrentUser();
-    if (!user) {
+    if (!authLoading && !currentUser) {
       router.push("/signin");
-      return;
     }
-    setCurrentUser(user);
-  }, []);
+  }, [authLoading, currentUser, router]);
 
   const loadData = async () => {
     if (!currentUser) return;

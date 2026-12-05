@@ -21,6 +21,7 @@ import {
   useDeleteSubmodule,
   useReorderSubmodules,
 } from "../../../hooks/useSubmodules";
+import { contentService } from "../../../services/api";
 import { Plus, Edit2, Trash2, ArrowUp, ArrowDown, FileText, Link2, BookOpen } from "lucide-react";
 
 export default function AdminSubmodulesPage() {
@@ -79,16 +80,28 @@ export default function AdminSubmodulesPage() {
     }
   }, [modules]);
 
-  // Count contents from localStorage fallback
+  // Content counts fetched from database
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const conts = JSON.parse(localStorage.getItem("lms_contents") || "[]");
-      const counts = {};
-      conts.forEach(c => {
-        counts[c.submoduleId] = (counts[c.submoduleId] || 0) + 1;
-      });
-      setContentCounts(counts);
+    let active = true;
+    async function loadContentCounts() {
+      if (!submodules || submodules.length === 0) {
+        if (active) setContentCounts({});
+        return;
+      }
+      const entries = await Promise.all(
+        submodules.map(async (s) => {
+          try {
+            const list = await contentService.getContents(s.id);
+            return [s.id, Array.isArray(list) ? list.length : 0];
+          } catch (_) {
+            return [s.id, 0];
+          }
+        })
+      );
+      if (active) setContentCounts(Object.fromEntries(entries));
     }
+    loadContentCounts();
+    return () => { active = false; };
   }, [submodules, modalOpen]);
 
   const handleOpenCreate = () => {

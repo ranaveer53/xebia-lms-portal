@@ -176,7 +176,32 @@ export default function AdminAssessmentsPage() {
       }
     }
 
-    createMutation.mutate(form);
+    const linkedCourse = courses.find(c => c.id === form.courseId);
+    const normalizedQuestions = form.questions.map((q, idx) => ({
+      id: q.id || `q-${Date.now()}-${idx}`,
+      type: q.type || "mcq",
+      text: q.prompt?.trim() || "",
+      prompt: q.prompt?.trim() || "",
+      options: q.type === "mcq" ? (q.options || []) : [],
+      correctAnswer: q.type === "mcq" ? (q.answer || "") : "",
+      answer: q.type === "mcq" ? (q.answer || "") : "",
+      marks: 10,
+    }));
+
+    const qTypes = [...new Set(normalizedQuestions.map(q => q.type))];
+    const questionType = qTypes.length === 1 ? qTypes[0] : "mixed";
+
+    createMutation.mutate({
+      ...form,
+      subject: linkedCourse?.title || "General",
+      instructions: form.description?.trim() || "Complete all assessment questions before the deadline.",
+      batch: "Batch A",
+      batches: ["Batch A"],
+      status: "published",
+      questionType,
+      totalMarks: normalizedQuestions.length * 10,
+      questions: normalizedQuestions,
+    });
   };
 
   const openDelete = (id) => { setDeletingId(id); setDeleteOpen(true); };

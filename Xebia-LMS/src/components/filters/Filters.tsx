@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { BATCHES } from "../../data/mockData";
+import React, { useEffect, useState } from "react";
+import { apiService } from "../../lib/apiService";
 
 interface FiltersProps {
   selectedTime: string;
@@ -16,9 +16,29 @@ export default function Filters({
   onTimeChange,
   selectedBatch,
   onBatchChange,
-  hideBatch = false
+  hideBatch = false,
 }: FiltersProps) {
   const timeOptions = ["All", "Today", "This Week", "This Month"];
+  const [batches, setBatches] = useState<string[]>(["Batch A", "Batch B", "Batch C"]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadBatches() {
+      try {
+        const list = await apiService.getBatches();
+        if (active && Array.isArray(list) && list.length > 0) {
+          const names = list
+            .map((b: any) => b.batchName || b.name)
+            .filter(Boolean);
+          if (names.length > 0) setBatches(Array.from(new Set(names)));
+        }
+      } catch (_) {}
+    }
+    if (!hideBatch) loadBatches();
+    return () => {
+      active = false;
+    };
+  }, [hideBatch]);
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-border p-4 rounded-2xl shadow-xs">
@@ -48,7 +68,7 @@ export default function Filters({
             className="bg-white border border-border text-xs font-semibold text-foreground px-3 py-2 rounded-xl outline-none focus:border-primary transition-all cursor-pointer"
           >
             <option value="All Batches">All Batches</option>
-            {BATCHES.map((batch) => (
+            {batches.map((batch) => (
               <option key={batch} value={batch}>
                 {batch}
               </option>

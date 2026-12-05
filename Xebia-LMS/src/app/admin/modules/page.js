@@ -20,6 +20,7 @@ import {
   useDeleteModule,
   useReorderModules,
 } from "../../../hooks/useModules";
+import { submoduleService } from "../../../services/api";
 import { Plus, Edit2, Trash2, ArrowUp, ArrowDown, ListOrdered, Layers } from "lucide-react";
 
 export default function AdminModulesPage() {
@@ -59,18 +60,30 @@ export default function AdminModulesPage() {
   const [deletingId, setDeletingId] = useState(null);
   const [formErrors, setFormErrors] = useState({});
 
-  // Submodule counts map from localStorage
+  // Submodule counts map fetched from database
   const [submoduleCounts, setSubmoduleCounts] = useState({});
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const submods = JSON.parse(localStorage.getItem("lms_submodules") || "[]");
-      const counts = {};
-      submods.forEach(s => {
-        counts[s.moduleId] = (counts[s.moduleId] || 0) + 1;
-      });
-      setSubmoduleCounts(counts);
+    let active = true;
+    async function loadCounts() {
+      if (!modules || modules.length === 0) {
+        if (active) setSubmoduleCounts({});
+        return;
+      }
+      const entries = await Promise.all(
+        modules.map(async (m) => {
+          try {
+            const list = await submoduleService.getSubmodules(m.id);
+            return [m.id, Array.isArray(list) ? list.length : 0];
+          } catch (_) {
+            return [m.id, 0];
+          }
+        })
+      );
+      if (active) setSubmoduleCounts(Object.fromEntries(entries));
     }
+    loadCounts();
+    return () => { active = false; };
   }, [modules, modalOpen]);
 
   const handleOpenCreate = () => {

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { apiService } from "@/lib/apiService";
+import { useApp } from "@/lib/context";
 import useToast from "@/hooks/useToast";
 import Card, { CardBody } from "@/components/common/Card";
 import Button from "@/components/common/Button";
@@ -27,35 +28,26 @@ export default function EventDetailPage() {
   const params = useParams();
   const toast = useToast();
   const { id } = params;
+  const { currentUser, loading: authLoading } = useApp();
 
-  const [currentUser, setCurrentUser] = useState(null);
   const [event, setEvent] = useState(null);
   const [isRegistered, setIsRegistered] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const loadData = async () => {
-    if (!id) return;
+  const loadData = useCallback(async () => {
+    if (!id || authLoading) return;
+    if (!currentUser) {
+      router.push("/signin");
+      return;
+    }
     setLoading(true);
     try {
-      // 1. Fetch user
-      const user = apiService.getCurrentUser();
-      if (!user) {
-        router.push("/signin");
-        return;
-      }
-      setCurrentUser(user);
-
-      // 2. Fetch event details
       const fetchedEvent = await apiService.getEventById(id);
       setEvent(fetchedEvent);
 
-      // 3. Check if current user is registered
-      if (user.role === "learner") {
-        const regs = await apiService.getEventRegistrations(id);
-        const registered = regs.some(
-          (r) => r.learnerId === user.id && r.status?.toUpperCase() === "REGISTERED"
-        );
-        setIsRegistered(registered);
+      if (currentUser.role === "learner") {
+        const myEvents = await apiService.getMyRegisteredEvents(currentUser.id);
+        setIsRegistered(Array.isArray(myEvents) && myEvents.some((e) => e.id === id));
       }
     } catch (err) {
       console.error("Error loading event detail:", err);
@@ -63,11 +55,11 @@ export default function EventDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, currentUser, authLoading, router, toast]);
 
   useEffect(() => {
     loadData();
-  }, [id]);
+  }, [loadData]);
 
   const handleRegister = async () => {
     try {

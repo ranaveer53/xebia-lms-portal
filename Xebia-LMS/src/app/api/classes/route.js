@@ -1,38 +1,17 @@
-import { NextResponse } from 'next/server';
-import clientPromise from '@/services/mongodb';
-import { v4 as uuidv4 } from 'uuid';
+import { proxyToBackend } from "@/services/backendProxy";
 
-const DB_NAME = 'employeeDB';
-const COLLECTION = 'lms_ts_classes';
-
-function cleanDoc(doc) {
-  if (!doc) return doc;
-  const { _id, ...rest } = doc;
-  return { id: doc.id || _id?.toString(), ...rest };
+export async function GET(request) {
+  return proxyToBackend(request, "/classes", {
+    method: "GET",
+    requireAuth: true,
+  });
 }
 
-export async function GET() {
-  try {
-    const client = await clientPromise;
-    if (!client) return NextResponse.json([]);
-    const db = client.db(DB_NAME);
-    const docs = await db.collection(COLLECTION).find({}).toArray();
-    return NextResponse.json(docs.map(cleanDoc));
-  } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-}
-
-export async function POST(req) {
-  try {
-    const data = await req.json();
-    const newDoc = { id: uuidv4(), createdAt: new Date().toISOString(), ...data };
-    const client = await clientPromise;
-    if (!client) return NextResponse.json(newDoc);
-    const db = client.db(DB_NAME);
-    await db.collection(COLLECTION).insertOne({ ...newDoc });
-    return NextResponse.json(newDoc);
-  } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+export async function POST(request) {
+  return proxyToBackend(request, "/classes", {
+    method: "POST",
+    allowedRoles: ["admin", "teacher"],
+    requireAuth: true,
+    eventType: "class_updated",
+  });
 }

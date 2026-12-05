@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CourseRepository extends JpaRepository<Course, String> {
     Optional<Course> findBySlug(String slug);
+    List<Course> findByTeacherId(String teacherId);
 
     @Query("SELECT c FROM Course c WHERE " +
            "(:categoryId IS NULL OR :categoryId = '' OR c.categoryId = :categoryId) AND " +

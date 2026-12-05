@@ -1,55 +1,38 @@
-import { NextResponse } from 'next/server';
-import clientPromise from '@/services/mongodb';
+import { proxyToBackend } from "@/services/backendProxy";
 
-const DB_NAME = 'employeeDB';
-const COLLECTION = 'lms_ts_submissions';
-
-function cleanDoc(doc) {
-  if (!doc) return doc;
-  const { _id, ...rest } = doc;
-  return { id: doc.id || _id?.toString(), ...rest };
+export async function GET(request, { params }) {
+  const { id } = await params;
+  return proxyToBackend(request, `/submissions/${id}`, {
+    method: "GET",
+    requireAuth: true,
+  });
 }
 
-export async function GET(req, { params }) {
+export async function PATCH(request, { params }) {
+  const { id } = await params;
+  let body = {};
   try {
-    const { id } = await params;
-    const client = await clientPromise;
-    if (!client) return NextResponse.json({ id, content: 'Mock Content' });
-    const db = client.db(DB_NAME);
-    const doc = await db.collection(COLLECTION).findOne({ id });
-    return NextResponse.json(doc ? cleanDoc(doc) : null);
-  } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+    body = await request.json();
+  } catch (_) {}
+
+  return proxyToBackend(request, `/submissions/${id}/grade`, {
+    method: "PATCH",
+    allowedRoles: ["admin", "teacher"],
+    requireAuth: true,
+    overrideBody: {
+      marks: body.marks ?? body.marksObtained ?? 0,
+      feedback: body.feedback ?? "",
+    },
+    eventType: "submission_graded",
+  });
 }
 
-export async function PATCH(req, { params }) {
-  try {
-    const { id } = await params;
-    const updates = await req.json();
-    const client = await clientPromise;
-    if (!client) return NextResponse.json({ id, ...updates });
-    const db = client.db(DB_NAME);
-    const doc = await db.collection(COLLECTION).findOneAndUpdate(
-      { id },
-      { $set: updates },
-      { returnDocument: 'after' }
-    );
-    return NextResponse.json(doc ? cleanDoc(doc) : null);
-  } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-}
-
-export async function DELETE(req, { params }) {
-  try {
-    const { id } = await params;
-    const client = await clientPromise;
-    if (!client) return NextResponse.json({ success: true });
-    const db = client.db(DB_NAME);
-    await db.collection(COLLECTION).deleteOne({ id });
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+export async function DELETE(request, { params }) {
+  const { id } = await params;
+  return proxyToBackend(request, `/submissions/${id}`, {
+    method: "DELETE",
+    allowedRoles: ["admin", "teacher"],
+    requireAuth: true,
+    eventType: "submission_updated",
+  });
 }

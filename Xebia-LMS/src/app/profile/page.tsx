@@ -91,7 +91,7 @@ export default function ProfilePage() {
               </div>
               <div className="border border-border p-4 rounded-xl space-y-1 bg-[#F7F8FC]/20">
                 <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider block">System mode</span>
-                <span className="text-xs font-bold text-primary block">Local Cache Simulation Active</span>
+                <span className="text-xs font-bold text-emerald-700 block">Live Database Persistence Active</span>
               </div>
             </div>
           </div>

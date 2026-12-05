@@ -1,23 +1,11 @@
-import { NextResponse } from 'next/server';
-import clientPromise from '@/services/mongodb';
+import { proxyToBackend, requireSession } from "@/services/backendProxy";
 
-const DB_NAME = 'employeeDB';
-const COLLECTION = 'lms_ts_certificates';
+export async function GET(request) {
+  const { user, errorResponse } = await requireSession();
+  if (errorResponse) return errorResponse;
 
-function cleanDoc(doc) {
-  if (!doc) return doc;
-  const { _id, ...rest } = doc;
-  return { id: doc.id || _id?.toString(), ...rest };
-}
-
-export async function GET() {
-  try {
-    const client = await clientPromise;
-    if (!client) return NextResponse.json([]);
-    const db = client.db(DB_NAME);
-    const docs = await db.collection(COLLECTION).find({}).toArray();
-    return NextResponse.json(docs.map(cleanDoc));
-  } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  return proxyToBackend(request, `/certificates/student/${user.id}`, {
+    method: "GET",
+    requireAuth: true,
+  });
 }

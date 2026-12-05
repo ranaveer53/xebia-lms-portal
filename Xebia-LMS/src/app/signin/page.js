@@ -13,14 +13,13 @@ import { resetOfflineStatus } from "../../services/api";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { status } = useSession();
+  const { data: session, status } = useSession();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState("");
-  const [isDemoLogin, setIsDemoLogin] = useState(false);
   const errorParam = searchParams.get("error");
   const routeAuthError = errorParam === "CredentialsSignin"
     ? "Invalid username or password credentials. Please try again."
@@ -32,10 +31,11 @@ function LoginForm() {
 
   // Redirect if already logged in
   useEffect(() => {
-    if (status === "authenticated") {
-      router.push("/dashboard");
+    if (status === "authenticated" && session?.user) {
+      const role = (session.user.role || "learner").toLowerCase();
+      router.push(role === "admin" ? "/admin" : "/dashboard");
     }
-  }, [status, router]);
+  }, [status, session, router]);
 
   const validate = () => {
     const newErrors = {};
@@ -71,17 +71,13 @@ function LoginForm() {
         setAuthError(`Login failed: ${result.error}`);
       } else {
         resetOfflineStatus();
-        if (typeof window !== "undefined") {
-          if (isDemoLogin) {
-            localStorage.setItem("LMS_DATA_MODE", "DEMO_MODE");
-          } else {
-            localStorage.setItem("LMS_DATA_MODE", "REAL_MODE");
-          }
-        }
-        router.push("/dashboard");
+        const sessRes = await fetch("/api/auth/session", { cache: "no-store" });
+        const sess = sessRes.ok ? await sessRes.json() : null;
+        const role = (sess?.user?.role || "learner").toLowerCase();
+        router.push(role === "admin" ? "/admin" : "/dashboard");
       }
     } catch (err) {
-      setAuthError("Connection error. Ensure your NextAuth parameters are correct.");
+      setAuthError("Connection error. Ensure the backend service and NextAuth are running.");
     } finally {
       setLoading(false);
     }
@@ -92,7 +88,6 @@ function LoginForm() {
     setPassword(demoPass);
     setErrors({});
     setAuthError("");
-    setIsDemoLogin(true);
   };
 
   return (
@@ -133,7 +128,7 @@ function LoginForm() {
                 type="email"
                 placeholder="name@xebia.com"
                 value={email}
-                onChange={(e) => { setEmail(e.target.value); setIsDemoLogin(false); }}
+                onChange={(e) => { setEmail(e.target.value); }}
                 error={errors.email}
                 disabled={loading}
               />
@@ -145,7 +140,7 @@ function LoginForm() {
                 type="password"
                 placeholder="••••••••"
                 value={password}
-                onChange={(e) => { setPassword(e.target.value); setIsDemoLogin(false); }}
+                onChange={(e) => { setPassword(e.target.value); }}
                 error={errors.password}
                 disabled={loading}
               />
@@ -161,23 +156,32 @@ function LoginForm() {
             <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider block">
               SSO Demo Credentials
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <button
                 type="button"
-                onClick={() => handleFillDemo("learner@xebia.com", "learner123")}
-                className="p-2 border border-border bg-white text-left rounded-lg text-xs hover:border-primary hover:text-primary transition-all duration-150"
+                onClick={() => handleFillDemo("admin@xebia.com", "admin123")}
+                className="p-2 border border-border bg-white text-left rounded-lg text-xs hover:border-primary hover:text-primary transition-all duration-150 cursor-pointer"
               >
-                <span className="font-bold block">Learner Account</span>
-                <span className="text-text-muted block mt-0.5 truncate">learner@xebia.com / learner123</span>
+                <span className="font-bold block">Admin Account</span>
+                <span className="text-text-muted block mt-0.5 truncate">admin@xebia.com / admin123</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => handleFillDemo("admin@xebia.com", "admin123")}
-                className="p-2 border border-border bg-white text-left rounded-lg text-xs hover:border-primary hover:text-primary transition-all duration-150"
+                onClick={() => handleFillDemo("teacher@xebia.com", "teacher123")}
+                className="p-2 border border-border bg-white text-left rounded-lg text-xs hover:border-primary hover:text-primary transition-all duration-150 cursor-pointer"
               >
-                <span className="font-bold block">Admin Account</span>
-                <span className="text-text-muted block mt-0.5 truncate">admin@xebia.com / admin123</span>
+                <span className="font-bold block">Teacher Account</span>
+                <span className="text-text-muted block mt-0.5 truncate">teacher@xebia.com / teacher123</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleFillDemo("learner@xebia.com", "learner123")}
+                className="p-2 border border-border bg-white text-left rounded-lg text-xs hover:border-primary hover:text-primary transition-all duration-150 cursor-pointer"
+              >
+                <span className="font-bold block">Learner Account</span>
+                <span className="text-text-muted block mt-0.5 truncate">learner@xebia.com / learner123</span>
               </button>
             </div>
           </div>

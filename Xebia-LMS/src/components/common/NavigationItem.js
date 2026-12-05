@@ -14,8 +14,9 @@ export default function NavigationItem({
   return (
     <Link
       href={href}
+      prefetch={true}
       onClick={onClick}
-      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ${
+      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors duration-100 ${
         active
           ? "bg-primary text-white shadow-md shadow-primary/20"
           : "text-foreground hover:bg-gray-100 hover:text-primary"

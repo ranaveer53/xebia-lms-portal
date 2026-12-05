@@ -30,9 +30,9 @@ public class User {
     private String username;
 
     @Column(nullable = false)
-    private String password; // Stored password
+    private String password; // BCrypt hashed password
 
-    private String role; // admin, learner
+    private String role; // admin, teacher, learner
 
     private String status; // ACTIVE, INACTIVE
 
@@ -41,6 +41,14 @@ public class User {
 
     @Column(name = "batch_id")
     private String batchId;
+
+    private String batch;
+
+    @Column(name = "roll_number")
+    private String rollNumber;
+
+    @Column(length = 1000)
+    private String avatar;
 
     @Column(name = "force_password_reset")
     private Boolean forcePasswordReset;

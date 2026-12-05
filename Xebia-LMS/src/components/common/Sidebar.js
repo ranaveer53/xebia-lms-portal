@@ -41,11 +41,9 @@ export default function Sidebar({ isOpen, onClose, collapsed, onCollapseToggle }
 
   const learnerLinks = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { name: "Course Catalog", href: "/courses", icon: BookOpen },
-    { name: "My Courses", href: "/dashboard", icon: BookOpen },
-    { name: "Learning Modules", href: "/courses", icon: FolderKanban },
+    { name: "Courses", href: "/courses", icon: BookOpen },
     { name: "Materials", href: "/materials", icon: Upload },
-    { name: "My Assessments", href: "/dashboard", icon: FileSpreadsheet },
+    { name: "My Assessments", href: "/assessments", icon: FileSpreadsheet },
     { name: "Events", href: "/events", icon: Calendar },
     { name: "My Certificates", href: "/certificates", icon: Award },
     { name: "Marks", href: "/marks", icon: FileCheck },
@@ -54,19 +52,20 @@ export default function Sidebar({ isOpen, onClose, collapsed, onCollapseToggle }
   ];
 
   const adminLinks = [
+    { name: "Admin Overview", href: "/admin", icon: BarChart3 },
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Categories", href: "/admin/categories", icon: Tag },
     { name: "Courses", href: "/admin/courses", icon: BookOpen },
     { name: "Modules", href: "/admin/modules", icon: FolderKanban },
     { name: "Submodules", href: "/admin/submodules", icon: Sliders },
     { name: "Content", href: "/admin/content", icon: FileCode },
-    { name: "Learners", href: "/admin/learners", icon: Users },
+    { name: "Users & IAM", href: "/admin/learners", icon: Users },
     { name: "Assessments", href: "/admin/assessments", icon: FileSpreadsheet },
     { name: "Submissions", href: "/submissions", icon: FolderKanban },
     { name: "Marks", href: "/marks", icon: FileCheck },
     { name: "Materials", href: "/materials", icon: Upload },
     { name: "Events", href: "/admin/events", icon: Calendar },
-    { name: "Batches", href: "/classes", icon: Layers },
+    { name: "Batches & Classes", href: "/classes", icon: Layers },
     { name: "Deadlines", href: "/deadlines", icon: Calendar },
     { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     { name: "Profile", href: "/profile", icon: User },
@@ -74,9 +73,10 @@ export default function Sidebar({ isOpen, onClose, collapsed, onCollapseToggle }
 
   const teacherLinks = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { name: "Classes", href: "/classes", icon: BookOpen },
-    { name: "Learners", href: "/admin/learners", icon: Users },
-    { name: "Assessments", href: "/admin/assessments", icon: FileSpreadsheet },
+    { name: "Courses", href: "/courses", icon: BookOpen },
+    { name: "Classes", href: "/classes", icon: Layers },
+    { name: "Learners", href: "/learners", icon: Users },
+    { name: "Assessments", href: "/assessments", icon: FileSpreadsheet },
     { name: "Submissions", href: "/submissions", icon: FolderKanban },
     { name: "Marks", href: "/marks", icon: FileCheck },
     { name: "Materials", href: "/materials", icon: Upload },
@@ -159,9 +159,6 @@ export default function Sidebar({ isOpen, onClose, collapsed, onCollapseToggle }
           
           <button
             onClick={() => {
-              if (typeof window !== "undefined") {
-                localStorage.removeItem("LMS_DATA_MODE");
-              }
               signOut({ callbackUrl: "/signin" });
             }}
             className={`flex items-center gap-2.5 py-2.5 border border-border text-foreground hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 rounded-xl text-sm font-bold transition-all duration-300 cursor-pointer ${

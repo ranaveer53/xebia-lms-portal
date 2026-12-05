@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Card from "../../../components/common/Card";
 import Button from "../../../components/common/Button";
 import Input from "../../../components/common/Input";
 import Modal, { ConfirmModal } from "../../../components/common/Modal";
@@ -9,102 +8,131 @@ import { TableSkeleton } from "../../../components/common/Skeleton";
 import ErrorState from "../../../components/common/ErrorState";
 import useToast from "../../../hooks/useToast";
 import PageHeader from "../../../components/common/PageHeader";
-import SearchFilterBar from "../../../components/common/SearchFilterBar";
 import DataTable from "../../../components/common/DataTable";
+import SearchFilterBar from "../../../components/common/SearchFilterBar";
 import StatusBadge from "../../../components/common/StatusBadge";
 import MetricCard from "../../../components/common/MetricCard";
 import {
-  useCreateLearnerCredential,
-  useDeleteLearnerCredential,
   useGetLearnerCredentials,
+  useCreateLearnerCredential,
+  useUpdateUser,
+  useDeleteLearnerCredential,
 } from "../../../hooks/useLearnerCredentials";
-import { Copy, KeyRound, Plus, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { UserPlus, Trash2, KeyRound, Copy, Users, ShieldCheck, Edit2 } from "lucide-react";
 
-export default function AdminLearnersPage() {
+const initialForm = {
+  learnerName: "",
+  email: "",
+  username: "",
+  password: "",
+  role: "learner",
+  tenantId: "xebia-enterprise",
+  batchId: "batch-a",
+  batchName: "Batch A",
+  forcePasswordReset: true,
+};
+
+export default function AdminUsersPage() {
   const toast = useToast();
   const { data: credentials, isLoading, isError, refetch } = useGetLearnerCredentials();
   const createMutation = useCreateLearnerCredential();
+  const updateMutation = useUpdateUser();
   const deleteMutation = useDeleteLearnerCredential();
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
-  const [createdCredential, setCreatedCredential] = useState(null);
-  
-  // Search & Filters State
   const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("All");
   const [batchFilter, setBatchFilter] = useState("All");
 
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [form, setForm] = useState(initialForm);
   const [formErrors, setFormErrors] = useState({});
-  const [form, setForm] = useState({
-    learnerName: "",
-    email: "",
-    username: "",
-    password: "",
-    tenantId: "xebia-enterprise",
-    batchId: "batch-a",
-    batchName: "Batch A",
-    forcePasswordReset: true,
-  });
+  const [createdCredential, setCreatedCredential] = useState(null);
 
   const openCreate = () => {
-    setForm({
-      learnerName: "",
-      email: "",
-      username: "",
-      password: "",
-      tenantId: "xebia-enterprise",
-      batchId: "batch-a",
-      batchName: "Batch A",
-      forcePasswordReset: true,
-    });
-    setCreatedCredential(null);
+    setForm(initialForm);
     setFormErrors({});
+    setCreatedCredential(null);
     setModalOpen(true);
   };
 
+  const openEdit = (user) => {
+    setEditingUser({
+      id: user.id,
+      learnerName: user.learnerName || "",
+      role: (user.role || "learner").toLowerCase(),
+      batch: user.batch || "Batch A",
+      status: user.status || "ACTIVE",
+    });
+    setEditModalOpen(true);
+  };
+
   const updateField = (field, value) => {
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const validateForm = () => {
-    const errors = {};
-    if (!form.learnerName.trim()) errors.learnerName = "Learner name is required";
-    if (!form.email.trim()) {
-      errors.email = "Email is required";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      errors.email = "Use a valid learner email";
+  const validate = () => {
+    const err = {};
+    if (!form.learnerName.trim()) err.learnerName = "Full name is required";
+    if (!form.email.trim()) err.email = "Email is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) err.email = "Invalid email address";
+    if (form.password && form.password.length < 6) {
+      err.password = "Password must be at least 6 characters";
     }
-    if (form.password && form.password.trim().length < 8) {
-      errors.password = "Temporary password must be at least 8 characters";
-    }
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
+    setFormErrors(err);
+    return Object.keys(err).length === 0;
   };
 
-  const handleSave = (event) => {
-    event.preventDefault();
-    if (!validateForm()) return;
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (!validate()) return;
 
     createMutation.mutate(
       {
-        learnerName: form.learnerName,
-        email: form.email,
-        username: form.username,
-        password: form.password,
-        tenantId: form.tenantId,
-        batchId: form.batchId,
-        batchName: form.batchName,
+        learnerName: form.learnerName.trim(),
+        email: form.email.trim().toLowerCase(),
+        username: form.username.trim().toLowerCase() || undefined,
+        password: form.password.trim() || undefined,
+        role: form.role,
+        tenantId: form.tenantId.trim() || "xebia-enterprise",
+        batchId: form.batchId.trim() || "batch-a",
+        batchName: form.batchName.trim() || "Batch A",
         forcePasswordReset: form.forcePasswordReset,
       },
       {
         onSuccess: (credential) => {
           setCreatedCredential(credential);
-          toast.addToast("Learner credential created successfully.", "success");
+          toast.addToast("User account created in database.", "success");
         },
         onError: (error) => {
-          toast.addToast(`Credential creation failed: ${error.message}`, "error");
+          toast.addToast(`Account creation failed: ${error.message}`, "error");
         },
+      }
+    );
+  };
+
+  const handleUpdateSubmit = (e) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    updateMutation.mutate(
+      {
+        id: editingUser.id,
+        data: {
+          learnerName: editingUser.learnerName,
+          role: editingUser.role,
+          batch: editingUser.batch,
+          status: editingUser.status,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.addToast("User account updated successfully.", "success");
+          setEditModalOpen(false);
+        },
+        onError: (err) => toast.addToast(`Update failed: ${err.message}`, "error"),
       }
     );
   };
@@ -112,12 +140,11 @@ export default function AdminLearnersPage() {
   const copyCredential = async () => {
     if (!createdCredential) return;
     const text = [
-      `Learner: ${createdCredential.learnerName}`,
+      `Name: ${createdCredential.learnerName}`,
+      `Role: ${createdCredential.role}`,
       `Email: ${createdCredential.email}`,
-      `Username: ${createdCredential.username}`,
-      `Temporary password: ${createdCredential.temporaryPassword}`,
-      `Tenant: ${createdCredential.tenantId}`,
-      `Batch: ${createdCredential.batchId}`,
+      `Password: ${createdCredential.temporaryPassword}`,
+      `Batch: ${createdCredential.batch}`,
     ].join("\n");
     await navigator.clipboard.writeText(text);
     toast.addToast("Credential details copied.", "success");
@@ -131,7 +158,7 @@ export default function AdminLearnersPage() {
   const handleDeleteConfirm = () => {
     deleteMutation.mutate(deletingId, {
       onSuccess: () => {
-        toast.addToast("Learner credential removed.", "success");
+        toast.addToast("User account removed.", "success");
         setDeleteOpen(false);
       },
       onError: (error) => {
@@ -140,95 +167,105 @@ export default function AdminLearnersPage() {
     });
   };
 
-  // Filter learners list
   const filteredCredentials = (credentials || []).filter((cred) => {
     const matchesSearch =
-      cred.learnerName.toLowerCase().includes(search.toLowerCase()) ||
-      cred.email.toLowerCase().includes(search.toLowerCase()) ||
-      cred.username.toLowerCase().includes(search.toLowerCase());
-    const matchesBatch = batchFilter === "All" || cred.batchId === batchFilter;
-    return matchesSearch && matchesBatch;
+      (cred.learnerName || "").toLowerCase().includes(search.toLowerCase()) ||
+      (cred.email || "").toLowerCase().includes(search.toLowerCase()) ||
+      (cred.username || "").toLowerCase().includes(search.toLowerCase());
+    const matchesRole = roleFilter === "All" || (cred.role || "").toLowerCase() === roleFilter.toLowerCase();
+    const matchesBatch = batchFilter === "All" || cred.batch === batchFilter || cred.batchId === batchFilter;
+    return matchesSearch && matchesRole && matchesBatch;
   });
+
+  const learnerCount = (credentials || []).filter((c) => (c.role || "").toLowerCase() === "learner").length;
+  const teacherCount = (credentials || []).filter((c) => (c.role || "").toLowerCase() === "teacher").length;
 
   const columns = [
     {
-      header: "Learner Details",
+      header: "User Details",
       key: "learnerName",
       render: (row) => (
         <div>
           <span className="font-bold text-foreground block">{row.learnerName}</span>
           <span className="text-[10px] text-text-muted font-semibold block">{row.email}</span>
         </div>
-      )
+      ),
+    },
+    {
+      header: "Role",
+      key: "role",
+      render: (row) => (
+        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-primary/10 text-primary">
+          {row.role || "learner"}
+        </span>
+      ),
     },
     {
       header: "Username",
       key: "username",
-      render: (row) => <span className="font-semibold text-foreground/80 block">{row.username}</span>
-    },
-    {
-      header: "IAM Tenant ID",
-      key: "tenantId",
-      render: (row) => <span className="text-[10px] bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded font-mono font-semibold block w-fit">{row.tenantId}</span>
+      render: (row) => <span className="font-semibold text-foreground/80 block">{row.username}</span>,
     },
     {
       header: "Batch Group",
       key: "batch",
-      render: (row) => <span className="font-bold text-foreground/80 text-[10px] block uppercase">{row.batch || row.batchId}</span>
+      render: (row) => <span className="font-bold text-foreground/80 text-[10px] block uppercase">{row.batch || row.batchId}</span>,
     },
     {
-      header: "Credential Status",
+      header: "Status",
       key: "status",
-      render: (row) => <StatusBadge status={row.status || "ACTIVE"} />
+      render: (row) => <StatusBadge status={row.status || "ACTIVE"} />,
     },
     {
       header: "Actions",
       key: "actions",
       render: (row) => (
-        <div className="flex items-center justify-end">
-          <Button variant="outline" size="sm" onClick={() => openDelete(row.id)}>
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => openEdit(row)} title="Edit User">
+            <Edit2 className="w-3.5 h-3.5 text-foreground/75" />
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => openDelete(row.id)} title="Delete User">
             <Trash2 className="w-3.5 h-3.5 text-rose-600" />
           </Button>
         </div>
-      )
-    }
+      ),
+    },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Learner Credentials"
-        description="Provision learner IAM accounts with tenant, batch group, and forced password reset security controls."
+        title="Users & Credentials (IAM)"
+        description="Manage Learner, Teacher, and Admin accounts with BCrypt password hashing in the H2 database."
         breadcrumbs={[
           { label: "Admin Console", href: "/admin" },
-          { label: "Learners", href: "/admin/learners" }
+          { label: "Users & IAM", href: "/admin/learners" },
         ]}
         actions={
           <Button variant="primary" size="md" className="flex items-center gap-1.5 shadow-sm" onClick={openCreate}>
             <UserPlus className="w-4.5 h-4.5" />
-            <span>Create Credential</span>
+            <span>Create User Account</span>
           </Button>
         }
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <MetricCard
-          title="Active Learner Logins"
-          value={credentials?.length || 0}
+          title="Learner Accounts"
+          value={learnerCount}
           icon={Users}
-          description="Provisioned user accounts in tenant"
+          description="Registered learners in database"
         />
         <MetricCard
-          title="Password Hash Storage"
+          title="Teacher Accounts"
+          value={teacherCount}
+          icon={ShieldCheck}
+          description="Instructors available for courses"
+        />
+        <MetricCard
+          title="Password Hash Strategy"
           value="BCrypt"
           icon={KeyRound}
-          description="Default secure hash strategy"
-        />
-        <MetricCard
-          title="Default RBAC Role"
-          value="LEARNER"
-          icon={ShieldCheck}
-          description="Role scope for credential template"
+          description="Salted hash enforcement in DB"
         />
       </div>
 
@@ -239,18 +276,29 @@ export default function AdminLearnersPage() {
           placeholder="Search by name, email, or username..."
           filters={[
             {
+              value: roleFilter,
+              onChange: setRoleFilter,
+              placeholder: "All Roles",
+              options: [
+                { value: "learner", label: "Learners" },
+                { value: "teacher", label: "Teachers" },
+                { value: "admin", label: "Admins" },
+              ],
+            },
+            {
               value: batchFilter,
               onChange: setBatchFilter,
               placeholder: "All Batches",
               options: [
-                { value: "default-batch", label: "Default Batch" },
-                { value: "frontend-batch", label: "Frontend Academy" },
-                { value: "cloud-batch", label: "Cloud Engineering" }
-              ]
-            }
+                { value: "Batch A", label: "Batch A" },
+                { value: "Batch B", label: "Batch B" },
+                { value: "Batch C", label: "Batch C" },
+              ],
+            },
           ]}
           onClear={() => {
             setSearch("");
+            setRoleFilter("All");
             setBatchFilter("All");
           }}
         />
@@ -263,28 +311,29 @@ export default function AdminLearnersPage() {
           <DataTable
             columns={columns}
             data={filteredCredentials}
-            emptyTitle="No learner credentials registered"
-            emptyDescription="Create the first learner login for this tenant to provision access keys."
+            emptyTitle="No users found"
+            emptyDescription="Create a Learner or Teacher account to provision portal access."
           />
         )}
       </div>
 
+      {/* Create Modal */}
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={createdCredential ? "Credential Created" : "Create Learner Credential"}
+        title={createdCredential ? "Account Created" : "Create User Account"}
         size="lg"
       >
         {createdCredential ? (
           <div className="space-y-5">
             <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-4">
-              <p className="text-sm font-extrabold text-emerald-800">Share these details with the learner once.</p>
-              <p className="text-xs text-emerald-700 mt-1">The backend stores only the password hash after creation.</p>
+              <p className="text-sm font-extrabold text-emerald-800">Account stored with BCrypt hash in H2 database.</p>
+              <p className="text-xs text-emerald-700 mt-1">Share this temporary password once; it is hashed server-side.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-text-muted font-mono">Username</p>
-                <p className="font-extrabold text-foreground">{createdCredential.username}</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-text-muted font-mono">Email</p>
+                <p className="font-extrabold text-foreground">{createdCredential.email}</p>
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-text-muted font-mono">Temporary Password</p>
@@ -293,12 +342,12 @@ export default function AdminLearnersPage() {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-text-muted font-mono">Tenant ID</p>
-                <p className="font-extrabold text-foreground">{createdCredential.tenantId}</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-text-muted font-mono">Role</p>
+                <p className="font-extrabold text-foreground uppercase">{createdCredential.role}</p>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-text-muted font-mono">Batch ID</p>
-                <p className="font-extrabold text-foreground">{createdCredential.batchId}</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-text-muted font-mono">Batch</p>
+                <p className="font-extrabold text-foreground">{createdCredential.batch}</p>
               </div>
             </div>
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
@@ -315,15 +364,15 @@ export default function AdminLearnersPage() {
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
-                label="Learner Full Name"
-                placeholder="John Doe"
+                label="Full Name"
+                placeholder="Jane Doe"
                 value={form.learnerName}
                 onChange={(e) => updateField("learnerName", e.target.value)}
                 error={formErrors.learnerName}
               />
               <Input
-                label="Learner Email Address"
-                placeholder="john.doe@xebia.com"
+                label="Email Address"
+                placeholder="jane.doe@xebia.com"
                 type="email"
                 value={form.email}
                 onChange={(e) => updateField("email", e.target.value)}
@@ -331,29 +380,39 @@ export default function AdminLearnersPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-foreground">Role</label>
+                <select
+                  value={form.role}
+                  onChange={(e) => updateField("role", e.target.value)}
+                  className="w-full px-3 py-2 border border-border bg-white rounded-xl text-sm focus:outline-none focus:border-primary/50"
+                >
+                  <option value="learner">Learner</option>
+                  <option value="teacher">Teacher</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+
               <Input
-                label="Custom Username (Optional)"
-                placeholder="johndoe"
+                label="Username (Optional)"
+                placeholder="janedoe"
                 value={form.username}
                 onChange={(e) => updateField("username", e.target.value)}
-                helperText="Leave empty to auto-generate from email prefix."
               />
               <Input
-                label="Temporary Password (Optional)"
-                placeholder="Min 8 characters"
+                label="Initial Password"
+                placeholder="Min 6 characters"
                 type="password"
                 value={form.password}
                 onChange={(e) => updateField("password", e.target.value)}
                 error={formErrors.password}
-                helperText="Leave empty to auto-generate a random secure password."
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
                 label="Tenant ID"
-                placeholder="xebia-enterprise"
                 value={form.tenantId}
                 onChange={(e) => updateField("tenantId", e.target.value)}
               />
@@ -363,40 +422,17 @@ export default function AdminLearnersPage() {
                   value={form.batchName}
                   onChange={(e) => {
                     const selected = e.target.value;
-                    // Map human name to batchId slug
-                    const idMap = {
-                      "Batch A": "batch-a",
-                      "Batch B": "batch-b",
-                      "Batch C": "batch-c",
-                      "Batch D": "batch-d",
-                      "Batch E": "batch-e",
-                    };
                     updateField("batchName", selected);
-                    updateField("batchId", idMap[selected] || "batch-a");
+                    updateField("batchId", selected.toLowerCase().replace(/\s+/g, "-"));
                   }}
-                  className="w-full px-3 py-2 border border-border bg-white rounded-xl text-sm focus:outline-none focus:border-primary/50 cursor-pointer"
+                  className="w-full px-3 py-2 border border-border bg-white rounded-xl text-sm focus:outline-none focus:border-primary/50"
                 >
                   <option value="Batch A">Batch A</option>
                   <option value="Batch B">Batch B</option>
                   <option value="Batch C">Batch C</option>
                   <option value="Batch D">Batch D</option>
-                  <option value="Batch E">Batch E</option>
                 </select>
-                <p className="text-[10px] text-text-muted">Must match the batch assigned to assessments</p>
               </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <input
-                type="checkbox"
-                id="forcePasswordReset"
-                checked={form.forcePasswordReset}
-                onChange={(e) => updateField("forcePasswordReset", e.target.checked)}
-                className="w-4 h-4 text-primary focus:ring-primary border-gray-300 rounded cursor-pointer"
-              />
-              <label htmlFor="forcePasswordReset" className="text-xs font-bold text-foreground cursor-pointer select-none">
-                Force password reset upon first log in credential validation
-              </label>
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
@@ -404,7 +440,70 @@ export default function AdminLearnersPage() {
                 Cancel
               </Button>
               <Button type="submit" variant="primary" loading={createMutation.isPending}>
-                Generate Credentials
+                Create Account
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Edit User Modal */}
+      <Modal
+        isOpen={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        title="Edit User Account"
+        size="md"
+      >
+        {editingUser && (
+          <form onSubmit={handleUpdateSubmit} className="space-y-4">
+            <Input
+              label="Full Name"
+              value={editingUser.learnerName}
+              onChange={(e) => setEditingUser({ ...editingUser, learnerName: e.target.value })}
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-foreground">Role</label>
+                <select
+                  value={editingUser.role}
+                  onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
+                  className="w-full px-3 py-2 border border-border bg-white rounded-xl text-sm"
+                >
+                  <option value="learner">Learner</option>
+                  <option value="teacher">Teacher</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-foreground">Batch</label>
+                <select
+                  value={editingUser.batch}
+                  onChange={(e) => setEditingUser({ ...editingUser, batch: e.target.value })}
+                  className="w-full px-3 py-2 border border-border bg-white rounded-xl text-sm"
+                >
+                  <option value="Batch A">Batch A</option>
+                  <option value="Batch B">Batch B</option>
+                  <option value="Batch C">Batch C</option>
+                </select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-foreground">Status</label>
+              <select
+                value={editingUser.status}
+                onChange={(e) => setEditingUser({ ...editingUser, status: e.target.value })}
+                className="w-full px-3 py-2 border border-border bg-white rounded-xl text-sm"
+              >
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="INACTIVE">INACTIVE</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <Button variant="outline" onClick={() => setEditModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={updateMutation.isPending}>
+                Save Changes
               </Button>
             </div>
           </form>
@@ -416,8 +515,8 @@ export default function AdminLearnersPage() {
         onClose={() => setDeleteOpen(false)}
         onConfirm={handleDeleteConfirm}
         loading={deleteMutation.isPending}
-        title="Delete Learner IAM login?"
-        message="Are you sure you want to remove this learner? They will immediately lose authorization access keys to curriculum pages."
+        title="Delete User Account?"
+        message="Are you sure you want to remove this user? They will immediately lose portal access."
       />
     </div>
   );

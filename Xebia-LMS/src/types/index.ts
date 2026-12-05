@@ -10,7 +10,7 @@ export interface User {
   rollNumber?: string;
 }
 
-export type QuestionType = "mcq" | "written";
+export type QuestionType = "mcq" | "written" | "mixed";
 
 export interface Question {
   id: string;
@@ -58,6 +58,7 @@ export interface Submission {
   batch: string;
   learnerId: string;
   learnerName: string;
+  learnerEmail?: string;
   rollNumber?: string;
   deadline?: string;
   answers: { [questionId: string]: string }; // Map of questionId to answer text/option

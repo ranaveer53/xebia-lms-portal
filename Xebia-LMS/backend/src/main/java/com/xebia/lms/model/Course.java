@@ -56,4 +56,14 @@ public class Course {
 
     @Builder.Default
     private String status = "PUBLISHED";
+
+    @Column(name = "teacher_id")
+    private String teacherId;
+
+    @Column(name = "teacher_name")
+    private String teacherName;
+
+    @Builder.Default
+    @Column(name = "enrolled_count")
+    private Integer enrolledCount = 0;
 }

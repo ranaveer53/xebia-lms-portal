@@ -2,378 +2,212 @@ package com.assessmentportal.seed;
 
 import com.assessmentportal.model.*;
 import com.assessmentportal.repository.*;
+import com.xebia.lms.model.Notification;
+import com.xebia.lms.repository.NotificationRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
-/**
- * Seeds the H2 database with initial demo data on first run.
- * Skips seeding if data already exists (file-based H2 persists across restarts).
- */
 @Component("mongoDataSeeder")
+@Order(2)
 public class DataSeeder implements CommandLineRunner {
 
-    private final UserRepository userRepository;
     private final ClassInfoRepository classInfoRepository;
     private final AssessmentRepository assessmentRepository;
     private final SubmissionRepository submissionRepository;
     private final MaterialRepository materialRepository;
     private final BatchRepository batchRepository;
+    private final EventRepository eventRepository;
+    private final NotificationRepository notificationRepository;
 
     public DataSeeder(
-            UserRepository userRepository,
             ClassInfoRepository classInfoRepository,
             AssessmentRepository assessmentRepository,
             SubmissionRepository submissionRepository,
             MaterialRepository materialRepository,
-            BatchRepository batchRepository) {
-        this.userRepository = userRepository;
+            BatchRepository batchRepository,
+            EventRepository eventRepository,
+            NotificationRepository notificationRepository) {
         this.classInfoRepository = classInfoRepository;
         this.assessmentRepository = assessmentRepository;
         this.submissionRepository = submissionRepository;
         this.materialRepository = materialRepository;
         this.batchRepository = batchRepository;
-    }
-
-    private void createUploadDirAndDummyFiles() {
-        try {
-            java.nio.file.Path uploadPath = java.nio.file.Paths.get("./uploads");
-            java.nio.file.Files.createDirectories(uploadPath);
-
-            String[] dummyFiles = {
-                "sql_queries_assignment_v2.pdf",
-                "john_doe_sql_submission.pdf",
-                "typography_and_color_theory_v1.pdf",
-                "nextjs15_cheatsheet.pdf"
-            };
-
-            String minimalPdf = "%PDF-1.4\n" +
-                    "1 0 obj\n" +
-                    "<< /Type /Catalog /Pages 2 0 R >>\n" +
-                    "endobj\n" +
-                    "2 0 obj\n" +
-                    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n" +
-                    "endobj\n" +
-                    "3 0 obj\n" +
-                    "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /MediaBox [0 0 595 842] /Contents 4 0 R >>\n" +
-                    "endobj\n" +
-                    "4 0 obj\n" +
-                    "<< /Length 65 >>\n" +
-                    "stream\n" +
-                    "BT\n" +
-                    "/F1 12 Tf\n" +
-                    "72 712 Td\n" +
-                    "(Xebia LMS Assessment Portal Reference Material) Tj\n" +
-                    "ET\n" +
-                    "endstream\n" +
-                    "endobj\n" +
-                    "xref\n" +
-                    "0 5\n" +
-                    "0000000000 65535 f \n" +
-                    "0000000009 00000 n \n" +
-                    "0000000058 00000 n \n" +
-                    "0000000115 00000 n \n" +
-                    "0000000251 00000 n \n" +
-                    "trailer\n" +
-                    "<< /Size 5 /Root 1 0 R >>\n" +
-                    "startxref\n" +
-                    "365\n" +
-                    "%%EOF\n";
-
-            for (String file : dummyFiles) {
-                java.nio.file.Path filePath = uploadPath.resolve(file);
-                java.nio.file.Files.write(filePath, minimalPdf.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            }
-        } catch (java.io.IOException e) {
-            System.err.println("Failed to create dummy seeded files: " + e.getMessage());
-        }
+        this.eventRepository = eventRepository;
+        this.notificationRepository = notificationRepository;
     }
 
     @Override
     public void run(String... args) {
-        try {
-            System.out.println("[DataSeeder] Clearing old collections to seed 50 datasets per API...");
-            userRepository.deleteAll();
-            batchRepository.deleteAll();
-            classInfoRepository.deleteAll();
-            assessmentRepository.deleteAll();
-            submissionRepository.deleteAll();
-            materialRepository.deleteAll();
-
-            createUploadDirAndDummyFiles();
-            seedUsers();
-            seedBatches();
-            seedClasses();
-            seedAssessments();
-            seedSubmissions();
-            seedMaterials();
-            System.out.println("[DataSeeder] Seeding 50 datasets completed successfully.");
-        } catch (Exception e) {
-            System.err.println("[DataSeeder] WARNING: MongoDB database seeding failed: " + e.getMessage());
-        }
-    }
-
-    private void seedUsers() {
-        // Core users
-        userRepository.save(new User("t-1", "Shan Ali", "teacher@lms.com", "teacher",
-                "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
-                "teacher123", "", ""));
-        userRepository.save(new User("l-1", "Flores Juanita", "learner@lms.com", "learner",
-                "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=face",
-                "learner123", "Batch A", "XEB001"));
-        userRepository.save(new User("l-2", "John Doe", "john@lms.com", "learner",
-                "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face",
-                "learner123", "Batch C", "XEB002"));
-        userRepository.save(new User("u-admin", "Enterprise Admin", "admin@xebia.com", "admin",
-                "", "admin123", "", ""));
-        userRepository.save(new User("u-learner", "Xebia Consultant", "learner@xebia.com", "learner",
-                "", "learner123", "Batch B", "XEB003"));
-
-        String[] firstNames = {"Sarah", "Alex", "Emily", "David", "Jessica", "Michael", "Emma", "Daniel", "Olivia", "James", "Sophia", "Matthew", "Isabella", "Andrew", "Charlotte", "Joshua", "Amelia", "Christopher", "Mia", "Joseph", "Harper", "William", "Evelyn", "Abigail", "Ryan", "Emily", "Nathan", "Elizabeth", "Christian", "Sofia", "Justin", "Avery", "Jonathan", "Ella", "Robert", "Madison", "Brian", "Scarlett", "Kevin", "Grace", "Thomas", "Chloe", "Charles"};
-        String[] lastNames = {"Smith", "Johnson", "Williams", "Brown", "Jones", "Miller", "Davis", "Garcia", "Rodriguez", "Wilson", "Martinez", "Anderson", "Taylor", "Thomas", "Hernandez", "Moore", "Martin", "Jackson", "Thompson", "White", "Lopez", "Lee", "Gonzalez", "Harris", "Clark", "Lewis", "Robinson", "Walker", "Perez", "Hall", "Young", "Allen", "Sanchez", "Wright", "King", "Scott", "Green", "Baker", "Adams", "Nelson", "Hill", "Ramirez"};
-
-        for (int i = 6; i <= 50; i++) {
-            String fName = firstNames[(i - 1) % firstNames.length];
-            String lName = lastNames[(i - 1) % lastNames.length];
-            String name = fName + " " + lName;
-            String email = fName.toLowerCase() + "." + lName.toLowerCase() + i + "@xebia.com";
-            String role = (i <= 8) ? "teacher" : "learner";
-            String batch = role.equals("learner") ? "Batch " + (char) ('A' + (i % 4)) : "";
-            String rollNumber = role.equals("learner") ? "XEB" + String.format("%03d", i) : "";
-            userRepository.save(new User("u-" + i, name, email, role, "", "learner123", batch, rollNumber));
-        }
+        seedBatches();
+        seedClasses();
+        seedAssessments();
+        seedMaterials();
+        seedEvents();
+        seedNotifications();
     }
 
     private void seedBatches() {
-        String now = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ISO_DATE_TIME);
-        String[] courses = {"UI/UX Design", "Front-end Development", "Back-end Development", "Project Management", "Cloud DevOps Engineering", "Data Science & AI", "Cyber Security", "Mobile App Development"};
-        String[] subjects = {"Design Principles", "React & Next.js", "Node.js & Express", "Agile & Scrum", "AWS & Docker", "Python & TensorFlow", "Security Auditing", "React Native"};
-
-        for (int i = 1; i <= 50; i++) {
-            String course = courses[i % courses.length];
-            String subject = subjects[i % subjects.length];
-            char batchChar = (char) ('A' + ((i - 1) % 26));
-            int batchNum = ((i - 1) / 26) + 1;
-            String batchName = "Batch " + batchChar + (batchNum > 1 ? " " + batchNum : "");
-
-            Batch batch = new Batch();
-            batch.setId("b-" + i);
-            batch.setBatchName(batchName);
-            batch.setCourse(course);
-            batch.setSubject(subject);
-            batch.setCreatedAt(now);
-            batch.setUpdatedAt(now);
-            batchRepository.save(batch);
-        }
+        if (batchRepository.count() > 0) return;
+        String now = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
+        List<Batch> batches = Arrays.asList(
+                new Batch("batch-1", "Batch A", "Next.js Production Architecture", "Frontend Architecture", "Primary cohort for Batch A consultants", "2026-01-01", "2026-12-31", "u-admin", now, now),
+                new Batch("batch-2", "Batch B", "Enterprise Backend Architecture with Spring Boot", "Backend & Systems", "Primary cohort for Batch B consultants", "2026-01-01", "2026-12-31", "u-admin", now, now),
+                new Batch("batch-3", "Batch C", "Kubernetes in Production", "Cloud Engineering", "Cloud & DevOps cohort", "2026-01-01", "2026-12-31", "u-admin", now, now),
+                new Batch("batch-4", "Batch D", "Agile & Delivery Excellence", "Project Management", "Delivery leadership cohort", "2026-01-01", "2026-12-31", "u-admin", now, now)
+        );
+        batchRepository.saveAll(batches);
     }
 
     private void seedClasses() {
-        String[] courses = {"UI/UX Design", "Front-end Development", "Back-end Development", "Project Management", "Cloud DevOps Engineering", "Data Science & AI", "Cyber Security", "Mobile App Development"};
-        String[] subjects = {"Design Principles", "React & Next.js", "Node.js & Express", "Agile & Scrum", "AWS & Docker", "Python & TensorFlow", "Security Auditing", "React Native"};
-        String[] times = {"09:30 AM - 11:00 AM", "10:15 AM - 11:45 AM", "11:00 AM - 12:30 PM", "12:00 PM - 01:30 PM", "02:00 PM - 03:30 PM", "03:30 PM - 05:00 PM"};
-        String[] rooms = {"Room 101", "Room 102", "Room 203", "Room 204", "Virtual Hub A", "Virtual Hub B"};
-
-        for (int i = 1; i <= 50; i++) {
-            String course = courses[i % courses.length];
-            String subject = subjects[i % subjects.length];
-            char batchChar = (char) ('A' + ((i - 1) % 4));
-            String batchName = "Batch " + batchChar;
-            String time = times[i % times.length];
-            String room = rooms[i % rooms.length];
-
-            classInfoRepository.save(new ClassInfo("c-" + i, course, batchName, subject, time, "Shan Ali", room));
-        }
+        if (classInfoRepository.count() > 0) return;
+        classInfoRepository.saveAll(Arrays.asList(
+                new ClassInfo("c-1", "Next.js Production Architecture", "Batch A", "Frontend Architecture", "09:30 AM - 11:00 AM", "Xebia Instructor", "Virtual Hub A"),
+                new ClassInfo("c-2", "Spring Boot Enterprise Systems", "Batch B", "Backend & Systems", "11:00 AM - 12:30 PM", "Xebia Instructor", "Virtual Hub B"),
+                new ClassInfo("c-3", "Kubernetes in Production", "Batch C", "Cloud Engineering", "02:00 PM - 03:30 PM", "Xebia Instructor", "Room 101"),
+                new ClassInfo("c-4", "Agile & Architecture Review", "Batch D", "Project Management", "04:00 PM - 05:30 PM", "Xebia Instructor", "Room 204")
+        ));
     }
 
     private void seedAssessments() {
+        if (assessmentRepository.count() > 0) return;
         Instant now = Instant.now();
-        String[] courses = {"UI/UX Design", "Front-end Development", "Back-end Development", "Project Management", "Cloud DevOps Engineering", "Data Science & AI", "Cyber Security", "Mobile App Development"};
-        String[] subjects = {"Design Principles", "React & Next.js", "Node.js & Express", "Agile & Scrum", "AWS & Docker", "Python & TensorFlow", "Security Auditing", "React Native"};
-        String[] quizTitles = {"Core Principles Quiz", "Advanced Components Assessment", "Database Architecture Exam", "Agile Practices Review", "Infrastructure Deployment Test", "Statistical Models Evaluation", "Threat Vector Identification", "State Management Deep Dive"};
 
-        for (int i = 1; i <= 50; i++) {
-            String title = subjects[i % subjects.length] + " - " + quizTitles[i % quizTitles.length];
-            String subject = courses[i % courses.length];
-            char batchChar = (char) ('A' + ((i - 1) % 4));
-            String batchName = "Batch " + batchChar;
-            String questionType = (i % 2 == 0) ? "mcq" : "written";
-            int totalMarks = questionType.equals("mcq") ? 30 : 50;
-            String status = (i <= 40) ? "published" : "draft";
-            String deadline = now.plus((i % 7) - 3, ChronoUnit.DAYS).toString().substring(0, 16);
+        Assessment a1 = new Assessment();
+        a1.setId("a-1");
+        a1.setTitle("Next.js App Router & Architecture Quiz");
+        a1.setSubject("Frontend Architecture");
+        a1.setBatch("Batch A");
+        a1.setBatches(Arrays.asList("Batch A"));
+        a1.setAssignedTo(Arrays.asList("learner@xebia.com"));
+        a1.setCourseId("course-nextjs");
+        a1.setCreatedBy("u-teacher");
+        a1.setDurationMinutes(30);
+        a1.setPassingScore(70);
+        a1.setInstructions("Answer all questions carefully. MCQ questions are auto-graded upon submission.");
+        a1.setQuestionType("mcq");
+        a1.setTotalMarks(30);
+        a1.setDeadline(now.plus(7, ChronoUnit.DAYS).toString().substring(0, 16));
+        a1.setStatus("published");
+        a1.setCreatedAt(now.minus(2, ChronoUnit.DAYS).toString());
 
-            Assessment a = new Assessment();
-            a.setId("a-" + i);
-            a.setTitle(title);
-            a.setSubject(subject);
-            a.setBatch(batchName);
-            a.setBatches(Arrays.asList(batchName));
-            a.setInstructions("Please complete all parts carefully. Late submissions will face penalties.");
-            a.setQuestionType(questionType);
-            a.setTotalMarks(totalMarks);
-            a.setDeadline(deadline);
-            a.setStatus(status);
-            a.setCreatedAt(now.minus(10, ChronoUnit.DAYS).toString());
+        Question q1 = new Question("q-1-1", "Which directive marks a component as a Client Component in Next.js App Router?", "mcq",
+                Arrays.asList("\"use client\"", "\"use server\"", "\"use browser\"", "\"client only\""), "\"use client\"", 10, "Easy", "Client hooks require 'use client'.", a1);
+        Question q2 = new Question("q-1-2", "Which file defines a shared UI layout across child routes?", "mcq",
+                Arrays.asList("page.js", "layout.js", "route.js", "middleware.js"), "layout.js", 10, "Easy", "layout.js wraps nested segments.", a1);
+        Question q3 = new Question("q-1-3", "Which hook reads dynamic URL parameters inside a Client Component?", "mcq",
+                Arrays.asList("useParams", "useState", "useEffect", "useMemo"), "useParams", 10, "Medium", "useParams returns route params.", a1);
+        a1.setQuestions(Arrays.asList(q1, q2, q3));
 
-            List<Question> qList = new ArrayList<>();
-            if (questionType.equals("mcq")) {
-                Question q1 = new Question();
-                q1.setId("q-" + i + "-1");
-                q1.setText("Identify the main advantage of using " + subjects[i % subjects.length] + " patterns.");
-                q1.setType("mcq");
-                q1.setOptions(Arrays.asList("Improved Performance", "Reduced Maintenance", "Enhanced Security", "All of the above"));
-                q1.setCorrectAnswer("All of the above");
-                q1.setMarks(10);
-                q1.setAssessment(a);
-                qList.add(q1);
+        Assessment a2 = new Assessment();
+        a2.setId("a-2");
+        a2.setTitle("Spring Boot Security & JPA Written Review");
+        a2.setSubject("Backend & Systems");
+        a2.setBatch("Batch A");
+        a2.setBatches(Arrays.asList("Batch A", "Batch B"));
+        a2.setAssignedTo(Arrays.asList("learner@xebia.com"));
+        a2.setCourseId("course-springboot");
+        a2.setCreatedBy("u-teacher");
+        a2.setDurationMinutes(45);
+        a2.setPassingScore(70);
+        a2.setInstructions("Provide concise architectural answers. Graded by your instructor.");
+        a2.setQuestionType("written");
+        a2.setTotalMarks(20);
+        a2.setDeadline(now.plus(10, ChronoUnit.DAYS).toString().substring(0, 16));
+        a2.setStatus("published");
+        a2.setCreatedAt(now.minus(1, ChronoUnit.DAYS).toString());
 
-                Question q2 = new Question();
-                q2.setId("q-" + i + "-2");
-                q2.setText("Which standard describes the baseline specification for this module?");
-                q2.setType("mcq");
-                q2.setOptions(Arrays.asList("RFC-2119", "ISO-27001", "IEEE-829", "W3C Recommendation"));
-                q2.setCorrectAnswer("RFC-2119");
-                q2.setMarks(10);
-                q2.setAssessment(a);
-                qList.add(q2);
+        Question q4 = new Question("q-2-1", "Explain how BCrypt password hashing protects user credentials.", "written",
+                new ArrayList<>(), "", 10, "Medium", "", a2);
+        Question q5 = new Question("q-2-2", "Describe the role of Spring Data JPA repositories in persistence.", "written",
+                new ArrayList<>(), "", 10, "Medium", "", a2);
+        a2.setQuestions(Arrays.asList(q4, q5));
 
-                Question q3 = new Question();
-                q3.setId("q-" + i + "-3");
-                q3.setText("What is the default configuration parameter for initialization?");
-                q3.setType("mcq");
-                q3.setOptions(Arrays.asList("production=true", "mode=debug", "env=development", "autoConfigure=false"));
-                q3.setCorrectAnswer("mode=debug");
-                q3.setMarks(10);
-                q3.setAssessment(a);
-                qList.add(q3);
-            } else {
-                Question q1 = new Question();
-                q1.setId("q-" + i + "-1");
-                q1.setText("Provide a detailed critique on the scalability of " + subjects[i % subjects.length] + ".");
-                q1.setType("written");
-                q1.setOptions(new ArrayList<>());
-                q1.setMarks(25);
-                q1.setAssessment(a);
-                qList.add(q1);
-
-                Question q2 = new Question();
-                q2.setId("q-" + i + "-2");
-                q2.setText("Explain a real-world scenario where the default configurations fail.");
-                q2.setType("written");
-                q2.setOptions(new ArrayList<>());
-                q2.setMarks(25);
-                q2.setAssessment(a);
-                qList.add(q2);
-            }
-            a.setQuestions(qList);
-
-            if (i % 5 == 0) {
-                a.setFileName("document_guide_" + i + ".pdf");
-                a.setFileSize("1.5 MB");
-                a.setFileUrl("/api/files/preview/document_guide_" + i + ".pdf");
-                a.setFile(new AssessmentFile(
-                        "document_guide_" + i + ".pdf",
-                        "document_guide_" + i + ".pdf",
-                        "/api/files/preview/document_guide_" + i + ".pdf",
-                        "application/pdf",
-                        1572864L,
-                        now.minus(10, ChronoUnit.DAYS).toString()
-                ));
-            }
-            assessmentRepository.save(a);
-        }
-    }
-
-    private void seedSubmissions() {
-        Instant now = Instant.now();
-        String[] statuses = {"marked", "submitted", "Auto Graded"};
-        String[] firstNames = {"Sarah", "Alex", "Emily", "David", "Jessica", "Michael", "Emma", "Daniel", "Olivia", "James", "Sophia", "Matthew", "Isabella", "Andrew", "Charlotte", "Joshua", "Amelia", "Christopher", "Mia", "Joseph", "Harper", "William", "Evelyn", "Abigail", "Ryan", "Emily", "Nathan", "Elizabeth", "Christian", "Sofia", "Justin", "Avery", "Jonathan", "Ella", "Robert", "Madison", "Brian", "Scarlett", "Kevin", "Grace", "Thomas", "Chloe", "Charles"};
-        String[] lastNames = {"Smith", "Johnson", "Williams", "Brown", "Jones", "Miller", "Davis", "Garcia", "Rodriguez", "Wilson", "Martinez", "Anderson", "Taylor", "Thomas", "Hernandez", "Moore", "Martin", "Jackson", "Thompson", "White", "Lopez", "Lee", "Gonzalez", "Harris", "Clark", "Lewis", "Robinson", "Walker", "Perez", "Hall", "Young", "Allen", "Sanchez", "Wright", "King", "Scott", "Green", "Baker", "Adams", "Nelson", "Hill", "Ramirez"};
-
-        for (int i = 1; i <= 50; i++) {
-            Optional<Assessment> aOpt = assessmentRepository.findById("a-" + i);
-            if (!aOpt.isPresent()) continue;
-            Assessment a = aOpt.get();
-
-            int userIndex = 6 + (i % 44);
-            String fName = firstNames[(userIndex - 1) % firstNames.length];
-            String lName = lastNames[(userIndex - 1) % lastNames.length];
-            String learnerName = fName + " " + lName;
-            String learnerId = "u-" + userIndex;
-            String rollNumber = "XEB" + String.format("%03d", userIndex);
-            String learnerBatch = "Batch " + (char) ('A' + (userIndex % 4));
-
-            String status = statuses[i % statuses.length];
-            int totalMarks = a.getTotalMarks();
-            Integer marksObtained = status.equals("submitted") ? null : (int) (totalMarks * (0.7 + (i % 4) * 0.1));
-
-            Submission s = new Submission();
-            s.setId("s-" + i);
-            s.setAssessmentId(a.getId());
-            s.setAssessmentTitle(a.getTitle());
-            s.setSubject(a.getSubject());
-            s.setBatch(learnerBatch);
-            s.setLearnerId(learnerId);
-            s.setLearnerName(learnerName);
-            s.setRollNumber(rollNumber);
-            s.setDeadline(a.getDeadline());
-
-            Map<String, String> answers = new HashMap<>();
-            for (Question q : a.getQuestions()) {
-                if (q.getType().equals("mcq")) {
-                    answers.put(q.getId(), q.getCorrectAnswer());
-                } else {
-                    answers.put(q.getId(), "This is a detailed and well-thought-out written response answering the query comprehensively.");
-                }
-            }
-            s.setAnswers(answers);
-            s.setStatus(status);
-            s.setTotalMarks(totalMarks);
-            s.setSubmittedAt(now.minus(i * 3L, ChronoUnit.HOURS).toString());
-
-            if (marksObtained != null) {
-                s.setMarksObtained(marksObtained);
-                s.setPercentage((double) marksObtained / totalMarks * 100.0);
-                s.setFeedback("Good submission, well answered and clearly explained.");
-            }
-
-            if (i % 4 == 0) {
-                s.setSubmittedFileName("student_answer_sheet_" + i + ".pdf");
-                s.setSubmittedFileUrl("/api/files/preview/student_answer_sheet_" + i + ".pdf");
-            }
-
-            submissionRepository.save(s);
-        }
+        assessmentRepository.saveAll(Arrays.asList(a1, a2));
     }
 
     private void seedMaterials() {
+        if (materialRepository.count() > 0) return;
         Instant now = Instant.now();
-        String[] courses = {"UI/UX Design", "Front-end Development", "Back-end Development", "Project Management", "Cloud DevOps Engineering", "Data Science & AI", "Cyber Security", "Mobile App Development"};
-        String[] subjects = {"Design Principles", "React & Next.js", "Node.js & Express", "Agile & Scrum", "AWS & Docker", "Python & TensorFlow", "Security Auditing", "React Native"};
-        String[] suffixes = {"Guide Booklet", "Cheat Sheet Deck", "Syllabus Handout", "Reference Material Documentation"};
-        String[] files = {"slide_deck_v1.pdf", "practical_cheatsheet.pdf", "syllabus_latest.pdf", "module_workbook.pdf"};
+        materialRepository.saveAll(Arrays.asList(
+                new Material("m-1", "Next.js 16 App Router Architecture Guide", "Frontend Architecture", "Batch A", "nextjs16_architecture_guide.pdf", "1.4 MB", "/api/files/preview/nextjs16_architecture_guide.pdf", "Xebia Instructor", now.minus(3, ChronoUnit.DAYS).toString()),
+                new Material("m-2", "Spring Boot Security & JPA Cheatsheet", "Backend & Systems", "Batch A", "spring_boot_jpa_cheatsheet.pdf", "980 KB", "/api/files/preview/spring_boot_jpa_cheatsheet.pdf", "Xebia Instructor", now.minus(1, ChronoUnit.DAYS).toString())
+        ));
+    }
 
-        for (int i = 1; i <= 50; i++) {
-            String course = courses[i % courses.length];
-            String subject = subjects[i % subjects.length];
-            String title = subject + " " + suffixes[i % suffixes.length];
-            char batchChar = (char) ('A' + ((i - 1) % 4));
-            String batchName = "Batch " + batchChar;
-            String fileName = subject.toLowerCase().replace(" ", "_") + "_" + files[i % files.length];
+    private void seedEvents() {
+        if (eventRepository.count() > 0) return;
+        Instant now = Instant.now();
+        String iso = now.toString();
 
-            materialRepository.save(new Material(
-                    "m-" + i,
-                    title,
-                    course,
-                    batchName,
-                    fileName,
-                    (1 + (i % 8)) + "." + (i % 9) + " MB",
-                    "/api/files/preview/" + fileName,
-                    "Shan Ali",
-                    now.minus(i * 18L, ChronoUnit.HOURS).toString()
-            ));
-        }
+        Event e1 = new Event();
+        e1.setId("evt-1");
+        e1.setTitle("Enterprise GenAI Architecture Summit");
+        e1.setDescription("Hands-on architecture workshop covering RAG pipelines, LLM evaluation, and enterprise guardrails.");
+        e1.setBannerImage("https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&h=400&fit=crop");
+        e1.setCategory("Workshop");
+        e1.setDepartment("Data & AI");
+        e1.setOrganizer("Xebia AI Practice");
+        e1.setVenue("Xebia Gurugram Hub / Teams");
+        e1.setLocation("Gurugram");
+        e1.setStartDate(now.plus(7, ChronoUnit.DAYS).toString().substring(0, 16));
+        e1.setEndDate(now.plus(7, ChronoUnit.DAYS).plus(4, ChronoUnit.HOURS).toString().substring(0, 16));
+        e1.setRegistrationDeadline(now.plus(5, ChronoUnit.DAYS).toString().substring(0, 16));
+        e1.setMaximumCapacity(80);
+        e1.setCurrentRegistrations(0);
+        e1.setEligibility("All Consultants");
+        e1.setMode("HYBRID");
+        e1.setMeetingLink("https://teams.microsoft.com/l/meetup-join/xebia-genai-summit");
+        e1.setStatus("PUBLISHED");
+        e1.setCreatedBy("u-admin");
+        e1.setCreatedAt(iso);
+        e1.setUpdatedAt(iso);
+
+        Event e2 = new Event();
+        e2.setId("evt-2");
+        e2.setTitle("Cloud Native Kubernetes Bootcamp");
+        e2.setDescription("Deep dive into production Kubernetes deployments, Helm charts, and observability.");
+        e2.setBannerImage("https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800&h=400&fit=crop");
+        e2.setCategory("Bootcamp");
+        e2.setDepartment("Cloud Engineering");
+        e2.setOrganizer("Cloud Practice Team");
+        e2.setVenue("Virtual Hub A");
+        e2.setLocation("Bengaluru");
+        e2.setStartDate(now.plus(14, ChronoUnit.DAYS).toString().substring(0, 16));
+        e2.setEndDate(now.plus(14, ChronoUnit.DAYS).plus(6, ChronoUnit.HOURS).toString().substring(0, 16));
+        e2.setRegistrationDeadline(now.plus(11, ChronoUnit.DAYS).toString().substring(0, 16));
+        e2.setMaximumCapacity(50);
+        e2.setCurrentRegistrations(0);
+        e2.setEligibility("Batch A & Batch B");
+        e2.setBatchRestrictions(Arrays.asList("Batch A", "Batch B"));
+        e2.setMode("ONLINE");
+        e2.setMeetingLink("https://teams.microsoft.com/l/meetup-join/xebia-k8s-bootcamp");
+        e2.setStatus("PUBLISHED");
+        e2.setCreatedBy("u-admin");
+        e2.setCreatedAt(iso);
+        e2.setUpdatedAt(iso);
+
+        eventRepository.saveAll(Arrays.asList(e1, e2));
+    }
+
+    private void seedNotifications() {
+        if (notificationRepository.count() > 0) return;
+        notificationRepository.save(Notification.builder()
+                .id("notif-welcome-1")
+                .recipientId("ALL")
+                .recipientRole("ALL")
+                .title("Welcome to Xebia Enterprise LMS")
+                .message("New courses, assessments, and upcoming live workshops are available in your portal.")
+                .type("announcement")
+                .link("/dashboard")
+                .isRead(false)
+                .createdAt(Instant.now().toString())
+                .build());
     }
 }

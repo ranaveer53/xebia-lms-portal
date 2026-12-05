@@ -8,16 +8,20 @@ import com.xebia.lms.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.util.Arrays;
-import java.util.List;
 
 @Configuration
 public class DataSeeder {
 
     @Bean
-    CommandLineRunner seedDemoData(UserRepository userRepository, AssessmentRepository assessmentRepository) {
+    @Order(2)
+    CommandLineRunner seedDemoData(UserRepository userRepository,
+                                   AssessmentRepository assessmentRepository,
+                                   PasswordEncoder passwordEncoder) {
         return args -> {
             if (!userRepository.findByEmail("admin@xebia.com").isPresent()) {
                 userRepository.save(User.builder()
@@ -25,7 +29,7 @@ public class DataSeeder {
                         .learnerName("Enterprise Admin")
                         .email("admin@xebia.com")
                         .username("admin")
-                        .password("admin123")
+                        .password(passwordEncoder.encode("admin123"))
                         .role("admin")
                         .status("ACTIVE")
                         .createdAt(Instant.now().toString())
@@ -38,7 +42,7 @@ public class DataSeeder {
                         .learnerName("Xebia Consultant")
                         .email("learner@xebia.com")
                         .username("learner")
-                        .password("learner123")
+                        .password(passwordEncoder.encode("learner123"))
                         .role("learner")
                         .status("ACTIVE")
                         .createdAt(Instant.now().toString())

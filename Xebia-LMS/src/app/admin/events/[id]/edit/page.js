@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { apiService } from "@/lib/apiService";
+import { useApp } from "@/lib/context";
 import useToast from "@/hooks/useToast";
 import Card, { CardBody } from "@/components/common/Card";
 import Button from "@/components/common/Button";
@@ -13,8 +14,8 @@ export default function EditEventPage() {
   const params = useParams();
   const toast = useToast();
   const { id } = params;
+  const { currentUser, loading: authLoading } = useApp();
 
-  const [currentUser, setCurrentUser] = useState(null);
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -49,20 +50,17 @@ export default function EditEventPage() {
 
   useEffect(() => {
     async function init() {
-      if (!id) return;
+      if (!id || authLoading) return;
       setLoading(true);
       try {
-        // 1. Fetch user & verify permissions
-        const user = apiService.getCurrentUser();
-        if (!user) {
+        if (!currentUser) {
           router.push("/signin");
           return;
         }
-        if (user.role !== "admin" && user.role !== "teacher") {
+        if (currentUser.role !== "admin" && currentUser.role !== "teacher") {
           router.push("/dashboard");
           return;
         }
-        setCurrentUser(user);
 
         // 2. Fetch event
         const fetchedEvent = await apiService.getEventById(id);

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { apiService } from "@/lib/apiService";
+import { useApp } from "@/lib/context";
 import useToast from "@/hooks/useToast";
 import Card, { CardBody } from "@/components/common/Card";
 import Button from "@/components/common/Button";
@@ -22,8 +23,8 @@ export default function EventRegistrationsPage() {
   const params = useParams();
   const toast = useToast();
   const { id } = params;
+  const { currentUser, loading: authLoading } = useApp();
 
-  const [currentUser, setCurrentUser] = useState(null);
   const [event, setEvent] = useState(null);
   const [registrations, setRegistrations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -32,26 +33,22 @@ export default function EventRegistrationsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
-  const loadData = async () => {
-    if (!id) return;
+  const loadData = useCallback(async () => {
+    if (!id || authLoading) return;
     setLoading(true);
     try {
-      const user = apiService.getCurrentUser();
-      if (!user) {
+      if (!currentUser) {
         router.push("/signin");
         return;
       }
-      if (user.role !== "admin" && user.role !== "teacher") {
+      if (currentUser.role !== "admin" && currentUser.role !== "teacher") {
         router.push("/dashboard");
         return;
       }
-      setCurrentUser(user);
 
-      // Fetch Event details
       const fetchedEvent = await apiService.getEventById(id);
       setEvent(fetchedEvent);
 
-      // Fetch Registrations
       const fetchedRegs = await apiService.getEventRegistrations(id);
       setRegistrations(fetchedRegs);
     } catch (err) {
@@ -60,11 +57,11 @@ export default function EventRegistrationsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, currentUser, authLoading, router, toast]);
 
   useEffect(() => {
     loadData();
-  }, [id]);
+  }, [loadData]);
 
   const handleExportCSV = () => {
     if (registrations.length === 0) {

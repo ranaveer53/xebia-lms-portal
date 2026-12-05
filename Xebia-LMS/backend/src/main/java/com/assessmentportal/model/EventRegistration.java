@@ -1,13 +1,18 @@
 package com.assessmentportal.model;
 
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-@Document(collection = "event_registrations")
+import javax.persistence.Entity;
+import javax.persistence.Id;
+import javax.persistence.PrePersist;
+import javax.persistence.Table;
+import java.util.UUID;
+
+@Entity
+@Table(name = "ap_event_registrations")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -24,4 +29,11 @@ public class EventRegistration {
     private String registrationTime;
 
     private String status; // REGISTERED, CANCELLED
+
+    @PrePersist
+    public void ensureId() {
+        if (this.id == null || this.id.trim().isEmpty()) {
+            this.id = "reg-" + UUID.randomUUID().toString().substring(0, 8);
+        }
+    }
 }
